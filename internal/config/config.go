@@ -1,0 +1,102 @@
+// Package config reads and writes the per-machine flamconf configuration:
+// which registry this machine uses (and, later, its chosen modules and
+// variable answers). It lives outside the registry so one registry can serve
+// many machines.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Environment variables that override the default folders (used by tests and
+// by people who keep flamconf's files somewhere else).
+const (
+	EnvConfigDir = "FLAMCONF_CONFIG_DIR"
+	EnvCacheDir  = "FLAMCONF_CACHE_DIR"
+)
+
+// FileName is the machine config file inside the config folder.
+const FileName = "config.yaml"
+
+// Config is the machine config.
+type Config struct {
+	Registry RegistryRef `yaml:"registry"`
+}
+
+// RegistryRef records where the registry came from and where it is on disk.
+type RegistryRef struct {
+	// Source is what the user passed to `flamconf init`: a git URL or a local path.
+	Source string `yaml:"source"`
+	// Path is the local folder flamconf reads the registry from.
+	Path string `yaml:"path"`
+	// Git is true when Path is a clone flamconf manages.
+	Git bool `yaml:"git,omitempty"`
+}
+
+// Dir returns the flamconf config folder.
+func Dir() (string, error) {
+	if d := os.Getenv(EnvConfigDir); d != "" {
+		return d, nil
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "flamconf"), nil
+}
+
+// CacheDir returns the flamconf cache folder, where git registries are cloned.
+func CacheDir() (string, error) {
+	if d := os.Getenv(EnvCacheDir); d != "" {
+		return d, nil
+	}
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "flamconf"), nil
+}
+
+// ErrNotInitialized means this machine has no config yet.
+var ErrNotInitialized = errors.New("flamconf is not set up on this machine; run `flamconf init <registry>` or pass --registry")
+
+// Load reads the machine config.
+func Load() (*Config, error) {
+	dir, err := Dir()
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(dir, FileName))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNotInitialized
+	}
+	if err != nil {
+		return nil, err
+	}
+	var c Config
+	if err := yaml.Unmarshal(data, &c); err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Join(dir, FileName), err)
+	}
+	return &c, nil
+}
+
+// Save writes the machine config, creating the folder if needed.
+func Save(c *Config) error {
+	dir, err := Dir()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	data, err := yaml.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, FileName), data, 0o644)
+}
