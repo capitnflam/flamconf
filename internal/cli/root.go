@@ -1,15 +1,60 @@
 // Package cli wires flamconf's commands together.
 package cli
 
-import "github.com/spf13/cobra"
+import (
+	"fmt"
+	"runtime"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/capitnflam/flamconf/internal/config"
+	"github.com/capitnflam/flamconf/internal/registry"
+)
+
+type rootOptions struct {
+	registryPath string
+}
 
 // NewRootCmd builds the flamconf command tree.
 func NewRootCmd(version string) *cobra.Command {
-	return &cobra.Command{
+	opts := &rootOptions{}
+	cmd := &cobra.Command{
 		Use:           "flamconf",
 		Short:         "Install and manage dotfiles from a registry, on Linux, macOS and Windows",
 		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
+	cmd.PersistentFlags().StringVar(&opts.registryPath, "registry", "",
+		"use the registry in this folder instead of the one set by `flamconf init`")
+
+	cmd.AddCommand(
+		newListCmd(opts),
+		newShowCmd(opts),
+	)
+	return cmd
+}
+
+// loadRegistry returns the registry named by --registry, or the one in the machine config.
+func (o *rootOptions) loadRegistry() (*registry.Registry, error) {
+	if o.registryPath != "" {
+		return registry.Load(o.registryPath)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, err
+	}
+	return registry.Load(cfg.Registry.Path)
+}
+
+func addOSFlag(cmd *cobra.Command, target *string) {
+	cmd.Flags().StringVar(target, "os", runtime.GOOS, "show the view for this platform (linux, darwin, windows)")
+}
+
+func checkOS(goos string) error {
+	if !registry.IsPlatform(goos) {
+		return fmt.Errorf("unknown platform %q (expected one of %s)", goos, strings.Join(registry.Platforms, ", "))
+	}
+	return nil
 }
