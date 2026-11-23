@@ -30,6 +30,7 @@ func NewRootCmd(version string) *cobra.Command {
 		"use the registry in this folder instead of the one set by `flamconf init`")
 
 	cmd.AddCommand(
+		newInitCmd(),
 		newListCmd(opts),
 		newShowCmd(opts),
 	)
