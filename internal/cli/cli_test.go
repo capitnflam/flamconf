@@ -1,0 +1,81 @@
+package cli
+
+import (
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/capitnflam/flamconf/internal/config"
+)
+
+const exampleRegistry = "../../examples/registry"
+
+// run executes flamconf with args, using temp config and cache folders.
+func run(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	var out bytes.Buffer
+	cmd := NewRootCmd("test")
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs(args)
+	err := cmd.Execute()
+	return out.String(), err
+}
+
+func isolate(t *testing.T) {
+	t.Helper()
+	t.Setenv(config.EnvConfigDir, filepath.Join(t.TempDir(), "config"))
+	t.Setenv(config.EnvCacheDir, filepath.Join(t.TempDir(), "cache"))
+}
+
+func TestListWithRegistryFlag(t *testing.T) {
+	isolate(t)
+	out, err := run(t, "--registry", exampleRegistry, "list", "--os", "windows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"git", "nvim", "zsh", "(not for windows) Zsh shell config"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestShowModule(t *testing.T) {
+	isolate(t)
+	out, err := run(t, "--registry", exampleRegistry, "show", "zsh", "--os", "darwin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Requires: git",
+		"editor: Default editor (default: nvim)",
+		"zshrc.tmpl -> ~/.zshrc [template]",
+		"zsh.d/ -> ~/.config/zsh [folder]",
+		"zshrc.user -> ~/.zshrc.user [only if missing, not tracked]",
+		"brew install zsh",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestShowUnsupportedOS(t *testing.T) {
+	isolate(t)
+	out, err := run(t, "--registry", exampleRegistry, "show", "zsh", "--os", "windows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "does not support windows") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
+func TestBadOSFlag(t *testing.T) {
+	isolate(t)
+	if _, err := run(t, "--registry", exampleRegistry, "list", "--os", "beos"); err == nil {
+		t.Error("expected an error for an unknown platform")
+	}
+}
