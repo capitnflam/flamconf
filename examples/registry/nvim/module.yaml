@@ -1,0 +1,14 @@
+name: nvim
+description: Neovim config
+files:
+  - src: nvim/
+    dest:
+      linux: ~/.config/nvim
+      darwin: ~/.config/nvim
+      windows: '{{ env "LOCALAPPDATA" }}/nvim'
+commands:
+  - description: Install Neovim
+    run:
+      linux: sudo apt install neovim
+      darwin: brew install neovim
+      windows: winget install Neovim.Neovim

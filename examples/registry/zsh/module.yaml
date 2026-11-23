@@ -1,0 +1,21 @@
+name: zsh
+description: Zsh shell config
+platforms: [linux, darwin]
+requires: [git]
+variables:
+  editor:
+    prompt: Default editor
+    default: nvim
+files:
+  - src: zshrc.tmpl     # one file, rendered
+    dest: ~/.zshrc
+  - src: zsh.d/         # a whole folder tree, copied recursively
+    dest: ~/.config/zsh
+  - src: zshrc.user     # created only if missing, never tracked
+    dest: ~/.zshrc.user
+    mode: once
+commands:               # suggested to the user, never run by flamconf
+  - description: Install zsh
+    run:
+      linux: sudo apt install zsh
+      darwin: brew install zsh
