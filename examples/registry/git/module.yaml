@@ -1,0 +1,10 @@
+name: git
+description: Git identity and aliases
+variables:
+  email:
+    prompt: Git email
+  name:
+    prompt: Your full name
+files:
+  - src: gitconfig.tmpl
+    dest: ~/.gitconfig

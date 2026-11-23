@@ -1,0 +1,124 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"sort"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/capitnflam/flamconf/internal/registry"
+)
+
+func newShowCmd(opts *rootOptions) *cobra.Command {
+	var goos string
+	cmd := &cobra.Command{
+		Use:   "show <module>",
+		Short: "Show a module's files, variables and suggested commands",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := checkOS(goos); err != nil {
+				return err
+			}
+			reg, err := opts.loadRegistry()
+			if err != nil {
+				return err
+			}
+			m, err := reg.Module(args[0])
+			if err != nil {
+				return err
+			}
+			printModule(cmd.OutOrStdout(), m, goos)
+			return nil
+		},
+	}
+	addOSFlag(cmd, &goos)
+	return cmd
+}
+
+func printModule(w io.Writer, m *registry.Module, goos string) {
+	fmt.Fprintf(w, "%s", m.Name)
+	if m.Description != "" {
+		fmt.Fprintf(w, ": %s", m.Description)
+	}
+	fmt.Fprintln(w)
+
+	plats := "all"
+	if len(m.Platforms) > 0 {
+		plats = strings.Join(m.Platforms, ", ")
+	}
+	fmt.Fprintf(w, "Platforms: %s\n", plats)
+	if !m.SupportsOS(goos) {
+		fmt.Fprintf(w, "This module does not support %s.\n", goos)
+		return
+	}
+	if len(m.Requires) > 0 {
+		fmt.Fprintf(w, "Requires: %s\n", strings.Join(m.Requires, ", "))
+	}
+
+	if len(m.Variables) > 0 {
+		fmt.Fprintln(w, "\nVariables:")
+		names := make([]string, 0, len(m.Variables))
+		for n := range m.Variables {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			v := m.Variables[n]
+			line := fmt.Sprintf("  %s: %s", n, v.Prompt)
+			if v.Default != nil {
+				line += fmt.Sprintf(" (default: %v)", v.Default)
+			}
+			fmt.Fprintln(w, line)
+		}
+	}
+
+	fmt.Fprintf(w, "\nFiles on %s:\n", goos)
+	shown := 0
+	for _, f := range m.Files {
+		dest, ok := f.Dest.For(goos)
+		if !ok {
+			continue
+		}
+		shown++
+		var notes []string
+		if info, err := os.Stat(m.SourcePath(f)); err == nil && info.IsDir() {
+			notes = append(notes, "folder")
+		}
+		if strings.HasSuffix(f.Src, ".tmpl") {
+			notes = append(notes, "template")
+		}
+		if f.EffectiveMode() == registry.ModeOnce {
+			notes = append(notes, "only if missing, not tracked")
+		}
+		line := fmt.Sprintf("  %s -> %s", f.Src, dest)
+		if len(notes) > 0 {
+			line += " [" + strings.Join(notes, ", ") + "]"
+		}
+		fmt.Fprintln(w, line)
+	}
+	if shown == 0 {
+		fmt.Fprintln(w, "  (none)")
+	}
+
+	var cmds []string
+	for _, c := range m.Commands {
+		run, ok := c.Run.For(goos)
+		if !ok {
+			continue
+		}
+		line := "  " + run
+		if c.Description != "" {
+			line = fmt.Sprintf("  %s\n    %s", c.Description, run)
+		}
+		cmds = append(cmds, line)
+	}
+	if len(cmds) > 0 {
+		fmt.Fprintln(w, "\nSuggested commands (flamconf does not run these):")
+		for _, c := range cmds {
+			fmt.Fprintln(w, c)
+		}
+	}
+}
