@@ -11,7 +11,7 @@ import (
 
 const exampleRegistry = "../../examples/registry"
 
-// run executes flamconf with args, using temp config and cache folders.
+// run executes flamconf with args.
 func run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
@@ -26,7 +26,6 @@ func run(t *testing.T, args ...string) (string, error) {
 func isolate(t *testing.T) {
 	t.Helper()
 	t.Setenv(config.EnvConfigDir, filepath.Join(t.TempDir(), "config"))
-	t.Setenv(config.EnvCacheDir, filepath.Join(t.TempDir(), "cache"))
 }
 
 func TestListWithRegistryFlag(t *testing.T) {

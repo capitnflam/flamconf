@@ -13,12 +13,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Environment variables that override the default folders (used by tests and
-// by people who keep flamconf's files somewhere else).
-const (
-	EnvConfigDir = "FLAMCONF_CONFIG_DIR"
-	EnvCacheDir  = "FLAMCONF_CACHE_DIR"
-)
+// EnvConfigDir overrides the default flamconf folder (used by tests and by
+// people who keep flamconf's files somewhere else).
+const EnvConfigDir = "FLAMCONF_CONFIG_DIR"
 
 // FileName is the machine config file inside the config folder.
 const FileName = "config.yaml"
@@ -50,16 +47,26 @@ func Dir() (string, error) {
 	return filepath.Join(base, "flamconf"), nil
 }
 
-// CacheDir returns the flamconf cache folder, where git registries are cloned.
-func CacheDir() (string, error) {
-	if d := os.Getenv(EnvCacheDir); d != "" {
-		return d, nil
-	}
-	base, err := os.UserCacheDir()
+// RegistryCloneDir returns the folder a git registry is cloned into.
+//
+// Installed files are symlinks into the registry, so the clone lives in the
+// config folder rather than a cache folder the OS or the user may clear.
+func RegistryCloneDir() (string, error) {
+	dir, err := Dir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "flamconf"), nil
+	return filepath.Join(dir, "registry"), nil
+}
+
+// RenderedDir returns the folder rendered templates are written to.
+// Installed templated files are symlinks to the rendered copies there.
+func RenderedDir() (string, error) {
+	dir, err := Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "rendered"), nil
 }
 
 // ErrNotInitialized means this machine has no config yet.

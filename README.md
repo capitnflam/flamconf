@@ -77,7 +77,8 @@ alone).
 | What | Where | Override |
 | --- | --- | --- |
 | Machine config (`config.yaml`) | your OS config folder + `/flamconf` | `FLAMCONF_CONFIG_DIR` |
-| Cloned registry | your OS cache folder + `/flamconf/registry` | `FLAMCONF_CACHE_DIR` |
+| Cloned registry | the same folder + `/registry` | `FLAMCONF_CONFIG_DIR` |
+| Rendered templates | the same folder + `/rendered` | `FLAMCONF_CONFIG_DIR` |
 
 ## Development
 

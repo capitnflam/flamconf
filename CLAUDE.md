@@ -40,7 +40,7 @@ format; keep it in sync with the code.
 ```
 cmd/flamconf/        main package, thin entry point
 internal/cli/        cobra commands, one file per command (+ _test.go)
-internal/config/     machine config (where the registry is, cached clone)
+internal/config/     machine config and flamconf's folders (registry clone, rendered templates)
 internal/registry/   loading and validating registry.yaml and module.yaml
 examples/registry/   a complete example registry, used by tests
 ```
@@ -66,8 +66,9 @@ and make sure `go vet ./...` and `go test ./...` pass before committing.
 
 - Use `path/filepath` for filesystem paths and `path` only for
   registry-relative, slash-separated paths in YAML.
-- Expand `~` and locate config/cache folders with `os.UserHomeDir`,
-  `os.UserConfigDir`, `os.UserCacheDir`; don't hard-code `/home` or `$HOME`.
+- Expand `~` and locate flamconf's folders with `os.UserHomeDir` and
+  `os.UserConfigDir`; don't hard-code `/home` or `$HOME`. Don't keep anything
+  installed files link to in a cache folder: the OS or the user may clear it.
 - Don't assume `\n` line endings in input or shell features in output; the
   repo stores text with LF (`.gitattributes`).
 - Branch on `runtime.GOOS` only through the platform helpers in
@@ -77,9 +78,9 @@ and make sure `go vet ./...` and `go test ./...` pass before committing.
 ## Tests
 
 - Every behaviour change comes with tests. Use table-driven tests where it fits.
-- Tests must not touch the real home, config or cache folders. In CLI tests,
-  call `isolate(t)` (sets `FLAMCONF_CONFIG_DIR` / `FLAMCONF_CACHE_DIR` to temp
-  dirs) and use `t.TempDir()` for any destination.
+- Tests must not touch the real home or config folders. In CLI tests, call
+  `isolate(t)` (sets `FLAMCONF_CONFIG_DIR` to a temp dir) and use
+  `t.TempDir()` for any destination.
 - Tests must pass on all three OSes; avoid hard-coded separators and
   Unix-only permissions assumptions.
 - When the registry format changes, update `examples/registry` and the README
