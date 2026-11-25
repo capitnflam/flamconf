@@ -20,14 +20,22 @@ format; keep it in sync with the code.
 - **YAML** for every file a user writes (`registry.yaml`, `module.yaml`,
   machine config).
 - **Templates**: files ending in `.tmpl` are rendered with Go's
-  `text/template`, filled with machine facts and module variables. Other files
-  are copied as is.
-- **Copy, never symlink.** Installed files are real copies.
+  `text/template`, filled with machine facts and module variables, into
+  flamconf's `rendered` folder (`config.RenderedDir`). Other files are used
+  as is from the registry.
+- **Symlink managed files.** Each installed file is a symlink: to the registry
+  file, or to the rendered copy for a template. Folder trees are linked file
+  by file inside real folders, never as one folder link, so files an app
+  writes next to them don't land in the registry.
+- **Windows**: symlinks need Developer Mode (or an elevated shell). Without
+  it, `install` stops with an error saying so. There is no silent fallback to
+  copies.
 - A file entry can be **a single file or a whole folder tree** (`src` ending
   in `/`).
-- `mode: managed` (default): flamconf owns the file, tracks it, updates and
-  removes it. `mode: once`: created only if missing, never tracked or touched
-  again (for user-owned files like `~/.zshrc.user`).
+- `mode: managed` (default): flamconf owns the file, links it, tracks it,
+  updates and removes it. `mode: once`: a plain **copy**, created only if
+  missing, never tracked or touched again (for user-owned files like
+  `~/.zshrc.user`; a link would make the user's edits change the registry).
 - **No install hooks.** Modules may list `commands`, which flamconf only
   prints for the user to run. flamconf never executes them.
 - `dest` and `run` take a single string or a map keyed by `linux`, `darwin`,

@@ -25,9 +25,9 @@ func IsPlatform(p string) bool {
 
 // File modes.
 const (
-	// ModeManaged files are written on install, tracked, updated and removed by flamconf.
+	// ModeManaged files are symlinked on install, tracked, updated and removed by flamconf.
 	ModeManaged = "managed"
-	// ModeOnce files are created only when missing and never tracked afterwards,
+	// ModeOnce files are copied only when missing and never tracked afterwards,
 	// for user-owned files such as a .zshrc.user sourced by a managed .zshrc.
 	ModeOnce = "once"
 )

@@ -54,7 +54,7 @@ files:
     dest: ~/.zshrc
   - src: zsh.d/                # a whole folder tree
     dest: ~/.config/zsh
-  - src: zshrc.user            # created only if missing, never tracked
+  - src: zshrc.user            # copied only if missing, never tracked
     dest: ~/.zshrc.user
     mode: once
 commands:                      # printed for you to run; flamconf never runs them
@@ -71,6 +71,26 @@ entry there.
 `mode` is `managed` (the default: flamconf owns the file and keeps it up to
 date) or `once` (flamconf creates the file if it is missing and then leaves it
 alone).
+
+## How files are installed
+
+Managed files are **symlinks**, so editing an installed file edits the
+registry, ready to commit:
+
+- A plain file links straight to the file in the registry.
+- A `.tmpl` file is rendered into flamconf's `rendered` folder (see below), and
+  the installed file links to that rendered copy. Change the template in the
+  registry, not the rendered file, which is overwritten on the next update.
+- A folder tree is linked file by file: flamconf creates real folders at the
+  destination and links each file inside them, so files an app adds there stay
+  out of the registry.
+
+`once` files are plain **copies**: they belong to you from the moment they are
+created, so editing them never touches the registry.
+
+On Windows, creating symlinks needs
+[Developer Mode](https://learn.microsoft.com/windows/apps/get-started/enable-your-device-for-development)
+or an elevated shell. Without it, `flamconf install` stops and tells you so.
 
 ## Where flamconf keeps its files
 
