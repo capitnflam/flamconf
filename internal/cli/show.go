@@ -91,7 +91,9 @@ func printModule(w io.Writer, m *registry.Module, goos string) {
 			notes = append(notes, "template")
 		}
 		if f.EffectiveMode() == registry.ModeOnce {
-			notes = append(notes, "only if missing, not tracked")
+			notes = append(notes, "copied only if missing, not tracked")
+		} else {
+			notes = append(notes, "linked")
 		}
 		line := fmt.Sprintf("  %s -> %s", f.Src, dest)
 		if len(notes) > 0 {
