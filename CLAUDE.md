@@ -23,10 +23,12 @@ format; keep it in sync with the code.
   `text/template`, filled with machine facts and module variables, into
   flamconf's `rendered` folder (`config.RenderedDir`). Other files are used
   as is from the registry.
-- **Symlink managed files.** Each installed file is a symlink: to the registry
-  file, or to the rendered copy for a template. Folder trees are linked file
-  by file inside real folders, never as one folder link, so files an app
-  writes next to them don't land in the registry.
+- **Symlink managed files by default.** Each installed file is a symlink: to
+  the registry file, or to the rendered copy for a template. A file entry can
+  set `install: copy` (default `link`) for software that handles symlinks
+  badly; it is then a real copy that flamconf still tracks and updates.
+  Folder trees are linked file by file inside real folders, never as one
+  folder link, so files an app writes next to them don't land in the registry.
 - **Windows**: symlinks need Developer Mode (or an elevated shell). Without
   it, `install` stops with an error saying so. There is no silent fallback to
   copies.

@@ -50,6 +50,12 @@ func TestLoadExample(t *testing.T) {
 		t.Errorf("nvim windows dest = %q, %v", d, ok)
 	}
 	git, _ := reg.Module("git")
+	if got := git.Files[0].EffectiveInstall(); got != InstallCopy {
+		t.Errorf("git gitconfig install = %q, want %q", got, InstallCopy)
+	}
+	if got := zsh.Files[0].EffectiveInstall(); got != InstallLink {
+		t.Errorf("zsh zshrc install = %q, want %q", got, InstallLink)
+	}
 	for _, goos := range Platforms {
 		if d, ok := git.Files[0].Dest.For(goos); !ok || d != "~/.gitconfig" {
 			t.Errorf("git dest on %s = %q, %v", goos, d, ok)
@@ -104,6 +110,7 @@ files:
   - src: missing.txt
     dest: ~/x
     mode: sometimes
+    install: hardlink
   - src: ../escape
     dest:
       plan9: /x
@@ -129,6 +136,7 @@ commands:
 		"variables.x: prompt is required",
 		`src "missing.txt" not found`,
 		`unknown mode "sometimes"`,
+		`unknown install "hardlink"`,
 		`src "../escape" must stay inside`,
 		`files[1].dest: unknown platform "plan9"`,
 		"commands[0]: run is required",
@@ -138,6 +146,36 @@ commands:
 		if !strings.Contains(msg, want) {
 			t.Errorf("missing problem %q in:\n%s", want, msg)
 		}
+	}
+}
+
+func TestEffectiveInstall(t *testing.T) {
+	for _, tc := range []struct {
+		mode, install, want string
+	}{
+		{"", "", InstallLink},
+		{ModeManaged, InstallLink, InstallLink},
+		{ModeManaged, InstallCopy, InstallCopy},
+		{"", InstallCopy, InstallCopy},
+		{ModeOnce, "", InstallCopy},
+		{ModeOnce, InstallCopy, InstallCopy},
+	} {
+		f := File{Mode: tc.mode, Install: tc.install}
+		if got := f.EffectiveInstall(); got != tc.want {
+			t.Errorf("mode %q, install %q: got %q, want %q", tc.mode, tc.install, got, tc.want)
+		}
+	}
+}
+
+func TestOnceFileCannotBeLinked(t *testing.T) {
+	root := writeRegistry(t, map[string]string{
+		"registry.yaml": "name: r\n",
+		"a/module.yaml": "name: a\nfiles: [{src: f, dest: ~/f, mode: once, install: link}]\n",
+		"a/f":           "",
+	})
+	_, err := Load(root)
+	if err == nil || !strings.Contains(err.Error(), "once files are always copies") {
+		t.Errorf("error = %v", err)
 	}
 }
 

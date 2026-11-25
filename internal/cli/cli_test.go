@@ -61,6 +61,17 @@ func TestShowModule(t *testing.T) {
 	}
 }
 
+func TestShowCopiedFile(t *testing.T) {
+	isolate(t)
+	out, err := run(t, "--registry", exampleRegistry, "show", "git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "gitconfig.tmpl -> ~/.gitconfig [template, copied]"; !strings.Contains(out, want) {
+		t.Errorf("missing %q in:\n%s", want, out)
+	}
+}
+
 func TestShowUnsupportedOS(t *testing.T) {
 	isolate(t)
 	out, err := run(t, "--registry", exampleRegistry, "show", "zsh", "--os", "windows")

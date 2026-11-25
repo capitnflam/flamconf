@@ -54,6 +54,7 @@ files:
     dest: ~/.zshrc
   - src: zsh.d/                # a whole folder tree
     dest: ~/.config/zsh
+    install: copy              # real copies instead of links (default: link)
   - src: zshrc.user            # copied only if missing, never tracked
     dest: ~/.zshrc.user
     mode: once
@@ -74,7 +75,7 @@ alone).
 
 ## How files are installed
 
-Managed files are **symlinks**, so editing an installed file edits the
+Managed files are **symlinks** by default, so editing an installed file edits the
 registry, ready to commit:
 
 - A plain file links straight to the file in the registry.
@@ -85,8 +86,16 @@ registry, ready to commit:
   destination and links each file inside them, so files an app adds there stay
   out of the registry.
 
-`once` files are plain **copies**: they belong to you from the moment they are
-created, so editing them never touches the registry.
+Some software does not handle symlinks well (it replaces the link with a plain
+file when it saves, or refuses to follow it). For those files, set
+`install: copy` on the entry: flamconf then installs a real copy (rendered, for
+a template) and still tracks, updates and removes it. Edits to a copy don't
+reach the registry, so make them in the registry instead. `install` is `link`
+(the default) or `copy`.
+
+`once` files are always plain **copies**: they belong to you from the moment
+they are created, so editing them never touches the registry. `install: link`
+is an error on a `once` entry.
 
 On Windows, creating symlinks needs
 [Developer Mode](https://learn.microsoft.com/windows/apps/get-started/enable-your-device-for-development)
