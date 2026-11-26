@@ -35,6 +35,7 @@ func NewRootCmd(version string) *cobra.Command {
 		newShowCmd(opts),
 		newInstallCmd(opts),
 		newStatusCmd(opts),
+		newDiffCmd(opts),
 	)
 	return cmd
 }
