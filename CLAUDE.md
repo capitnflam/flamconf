@@ -20,14 +20,24 @@ format; keep it in sync with the code.
 - **YAML** for every file a user writes (`registry.yaml`, `module.yaml`,
   machine config).
 - **Templates**: files ending in `.tmpl` are rendered with Go's
-  `text/template`, filled with machine facts and module variables. Other files
-  are copied as is.
-- **Copy, never symlink.** Installed files are real copies.
+  `text/template`, filled with machine facts and module variables, into
+  flamconf's `rendered` folder (`config.RenderedDir`). Other files are used
+  as is from the registry.
+- **Symlink managed files by default.** Each installed file is a symlink: to
+  the registry file, or to the rendered copy for a template. A file entry can
+  set `install: copy` (default `link`) for software that handles symlinks
+  badly; it is then a real copy that flamconf still tracks and updates.
+  Folder trees are linked file by file inside real folders, never as one
+  folder link, so files an app writes next to them don't land in the registry.
+- **Windows**: symlinks need Developer Mode (or an elevated shell). Without
+  it, `install` stops with an error saying so. There is no silent fallback to
+  copies.
 - A file entry can be **a single file or a whole folder tree** (`src` ending
   in `/`).
-- `mode: managed` (default): flamconf owns the file, tracks it, updates and
-  removes it. `mode: once`: created only if missing, never tracked or touched
-  again (for user-owned files like `~/.zshrc.user`).
+- `mode: managed` (default): flamconf owns the file, links it, tracks it,
+  updates and removes it. `mode: once`: a plain **copy**, created only if
+  missing, never tracked or touched again (for user-owned files like
+  `~/.zshrc.user`; a link would make the user's edits change the registry).
 - **No install hooks.** Modules may list `commands`, which flamconf only
   prints for the user to run. flamconf never executes them.
 - `dest` and `run` take a single string or a map keyed by `linux`, `darwin`,
@@ -40,7 +50,7 @@ format; keep it in sync with the code.
 ```
 cmd/flamconf/        main package, thin entry point
 internal/cli/        cobra commands, one file per command (+ _test.go)
-internal/config/     machine config (where the registry is, cached clone)
+internal/config/     machine config and flamconf's folders (registry clone, rendered templates)
 internal/registry/   loading and validating registry.yaml and module.yaml
 examples/registry/   a complete example registry, used by tests
 ```
@@ -66,8 +76,9 @@ and make sure `go vet ./...` and `go test ./...` pass before committing.
 
 - Use `path/filepath` for filesystem paths and `path` only for
   registry-relative, slash-separated paths in YAML.
-- Expand `~` and locate config/cache folders with `os.UserHomeDir`,
-  `os.UserConfigDir`, `os.UserCacheDir`; don't hard-code `/home` or `$HOME`.
+- Expand `~` and locate flamconf's folders with `os.UserHomeDir` and
+  `os.UserConfigDir`; don't hard-code `/home` or `$HOME`. Don't keep anything
+  installed files link to in a cache folder: the OS or the user may clear it.
 - Don't assume `\n` line endings in input or shell features in output; the
   repo stores text with LF (`.gitattributes`).
 - Branch on `runtime.GOOS` only through the platform helpers in
@@ -77,9 +88,9 @@ and make sure `go vet ./...` and `go test ./...` pass before committing.
 ## Tests
 
 - Every behaviour change comes with tests. Use table-driven tests where it fits.
-- Tests must not touch the real home, config or cache folders. In CLI tests,
-  call `isolate(t)` (sets `FLAMCONF_CONFIG_DIR` / `FLAMCONF_CACHE_DIR` to temp
-  dirs) and use `t.TempDir()` for any destination.
+- Tests must not touch the real home or config folders. In CLI tests, call
+  `isolate(t)` (sets `FLAMCONF_CONFIG_DIR` to a temp dir) and use
+  `t.TempDir()` for any destination.
 - Tests must pass on all three OSes; avoid hard-coded separators and
   Unix-only permissions assumptions.
 - When the registry format changes, update `examples/registry` and the README

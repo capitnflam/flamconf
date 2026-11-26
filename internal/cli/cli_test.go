@@ -11,7 +11,7 @@ import (
 
 const exampleRegistry = "../../examples/registry"
 
-// run executes flamconf with args, using temp config and cache folders.
+// run executes flamconf with args.
 func run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
@@ -26,7 +26,6 @@ func run(t *testing.T, args ...string) (string, error) {
 func isolate(t *testing.T) {
 	t.Helper()
 	t.Setenv(config.EnvConfigDir, filepath.Join(t.TempDir(), "config"))
-	t.Setenv(config.EnvCacheDir, filepath.Join(t.TempDir(), "cache"))
 }
 
 func TestListWithRegistryFlag(t *testing.T) {
@@ -51,14 +50,25 @@ func TestShowModule(t *testing.T) {
 	for _, want := range []string{
 		"Requires: git",
 		"editor: Default editor (default: nvim)",
-		"zshrc.tmpl -> ~/.zshrc [template]",
-		"zsh.d/ -> ~/.config/zsh [folder]",
-		"zshrc.user -> ~/.zshrc.user [only if missing, not tracked]",
+		"zshrc.tmpl -> ~/.zshrc [template, linked]",
+		"zsh.d/ -> ~/.config/zsh [folder, linked]",
+		"zshrc.user -> ~/.zshrc.user [copied only if missing, not tracked]",
 		"brew install zsh",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
+	}
+}
+
+func TestShowCopiedFile(t *testing.T) {
+	isolate(t)
+	out, err := run(t, "--registry", exampleRegistry, "show", "git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "gitconfig.tmpl -> ~/.gitconfig [template, copied]"; !strings.Contains(out, want) {
+		t.Errorf("missing %q in:\n%s", want, out)
 	}
 }
 

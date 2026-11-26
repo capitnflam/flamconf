@@ -7,11 +7,11 @@ variables:
     prompt: Default editor
     default: nvim
 files:
-  - src: zshrc.tmpl     # one file, rendered
+  - src: zshrc.tmpl     # one file, rendered, then linked to the rendered copy
     dest: ~/.zshrc
-  - src: zsh.d/         # a whole folder tree, copied recursively
+  - src: zsh.d/         # a whole folder tree, each file linked
     dest: ~/.config/zsh
-  - src: zshrc.user     # created only if missing, never tracked
+  - src: zshrc.user     # copied only if missing, never tracked
     dest: ~/.zshrc.user
     mode: once
 commands:               # suggested to the user, never run by flamconf

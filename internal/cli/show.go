@@ -90,8 +90,13 @@ func printModule(w io.Writer, m *registry.Module, goos string) {
 		if strings.HasSuffix(f.Src, ".tmpl") {
 			notes = append(notes, "template")
 		}
-		if f.EffectiveMode() == registry.ModeOnce {
-			notes = append(notes, "only if missing, not tracked")
+		switch {
+		case f.EffectiveMode() == registry.ModeOnce:
+			notes = append(notes, "copied only if missing, not tracked")
+		case f.EffectiveInstall() == registry.InstallCopy:
+			notes = append(notes, "copied")
+		default:
+			notes = append(notes, "linked")
 		}
 		line := fmt.Sprintf("  %s -> %s", f.Src, dest)
 		if len(notes) > 0 {

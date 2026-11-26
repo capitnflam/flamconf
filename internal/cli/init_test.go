@@ -85,6 +85,9 @@ func TestInitClonesGitRegistry(t *testing.T) {
 	if !cfg.Registry.Git || cfg.Registry.Source != url {
 		t.Errorf("config = %+v", cfg.Registry)
 	}
+	if want, _ := config.RegistryCloneDir(); cfg.Registry.Path != want {
+		t.Errorf("clone path = %s, want %s", cfg.Registry.Path, want)
+	}
 	if _, err := run(t, "init", url); err == nil || !strings.Contains(err.Error(), "--force") {
 		t.Errorf("second init without --force: error = %v", err)
 	}

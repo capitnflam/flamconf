@@ -54,7 +54,8 @@ files:
     dest: ~/.zshrc
   - src: zsh.d/                # a whole folder tree
     dest: ~/.config/zsh
-  - src: zshrc.user            # created only if missing, never tracked
+    install: copy              # real copies instead of links (default: link)
+  - src: zshrc.user            # copied only if missing, never tracked
     dest: ~/.zshrc.user
     mode: once
 commands:                      # printed for you to run; flamconf never runs them
@@ -72,12 +73,41 @@ entry there.
 date) or `once` (flamconf creates the file if it is missing and then leaves it
 alone).
 
+## How files are installed
+
+Managed files are **symlinks** by default, so editing an installed file edits the
+registry, ready to commit:
+
+- A plain file links straight to the file in the registry.
+- A `.tmpl` file is rendered into flamconf's `rendered` folder (see below), and
+  the installed file links to that rendered copy. Change the template in the
+  registry, not the rendered file, which is overwritten on the next update.
+- A folder tree is linked file by file: flamconf creates real folders at the
+  destination and links each file inside them, so files an app adds there stay
+  out of the registry.
+
+Some software does not handle symlinks well (it replaces the link with a plain
+file when it saves, or refuses to follow it). For those files, set
+`install: copy` on the entry: flamconf then installs a real copy (rendered, for
+a template) and still tracks, updates and removes it. Edits to a copy don't
+reach the registry, so make them in the registry instead. `install` is `link`
+(the default) or `copy`.
+
+`once` files are always plain **copies**: they belong to you from the moment
+they are created, so editing them never touches the registry. `install: link`
+is an error on a `once` entry.
+
+On Windows, creating symlinks needs
+[Developer Mode](https://learn.microsoft.com/windows/apps/get-started/enable-your-device-for-development)
+or an elevated shell. Without it, `flamconf install` stops and tells you so.
+
 ## Where flamconf keeps its files
 
 | What | Where | Override |
 | --- | --- | --- |
 | Machine config (`config.yaml`) | your OS config folder + `/flamconf` | `FLAMCONF_CONFIG_DIR` |
-| Cloned registry | your OS cache folder + `/flamconf/registry` | `FLAMCONF_CACHE_DIR` |
+| Cloned registry | the same folder + `/registry` | `FLAMCONF_CONFIG_DIR` |
+| Rendered templates | the same folder + `/rendered` | `FLAMCONF_CONFIG_DIR` |
 
 ## Development
 

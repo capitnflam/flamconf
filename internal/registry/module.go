@@ -25,11 +25,21 @@ func IsPlatform(p string) bool {
 
 // File modes.
 const (
-	// ModeManaged files are written on install, tracked, updated and removed by flamconf.
+	// ModeManaged files are symlinked on install, tracked, updated and removed by flamconf.
 	ModeManaged = "managed"
-	// ModeOnce files are created only when missing and never tracked afterwards,
+	// ModeOnce files are copied only when missing and never tracked afterwards,
 	// for user-owned files such as a .zshrc.user sourced by a managed .zshrc.
 	ModeOnce = "once"
+)
+
+// Install methods: how a managed file reaches its destination.
+const (
+	// InstallLink installs a symlink to the registry file, or to the rendered
+	// copy of a template. It is the default for managed files.
+	InstallLink = "link"
+	// InstallCopy installs a real copy, for software that does not handle
+	// symlinks well. ModeOnce files are always copies.
+	InstallCopy = "copy"
 )
 
 var moduleNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
@@ -57,9 +67,10 @@ type Variable struct {
 // File maps a source inside the module folder to a destination on the machine.
 // A source that is a folder is installed as a whole tree.
 type File struct {
-	Src  string `yaml:"src"`
-	Dest PerOS  `yaml:"dest"`
-	Mode string `yaml:"mode"`
+	Src     string `yaml:"src"`
+	Dest    PerOS  `yaml:"dest"`
+	Mode    string `yaml:"mode"`
+	Install string `yaml:"install"`
 }
 
 // EffectiveMode returns the file's mode, defaulting to ModeManaged.
@@ -68,6 +79,19 @@ func (f File) EffectiveMode() string {
 		return ModeManaged
 	}
 	return f.Mode
+}
+
+// EffectiveInstall returns how the file is installed: InstallCopy for
+// ModeOnce files, otherwise the file's install method, defaulting to
+// InstallLink.
+func (f File) EffectiveInstall() string {
+	if f.EffectiveMode() == ModeOnce {
+		return InstallCopy
+	}
+	if f.Install == "" {
+		return InstallLink
+	}
+	return f.Install
 }
 
 // Command is a shell command the module suggests to the user. flamconf only
@@ -141,6 +165,15 @@ func (m *Module) validateFile(where string, f File) []string {
 	case ModeManaged, ModeOnce:
 	default:
 		p = append(p, fmt.Sprintf("%s: unknown mode %q (expected %q or %q)", where, f.Mode, ModeManaged, ModeOnce))
+	}
+	switch f.Install {
+	case "", InstallCopy:
+	case InstallLink:
+		if f.EffectiveMode() == ModeOnce {
+			p = append(p, fmt.Sprintf("%s: install %q is not allowed with mode %q (once files are always copies)", where, InstallLink, ModeOnce))
+		}
+	default:
+		p = append(p, fmt.Sprintf("%s: unknown install %q (expected %q or %q)", where, f.Install, InstallLink, InstallCopy))
 	}
 	if f.Dest.IsZero() {
 		p = append(p, where+": dest is required")
