@@ -83,6 +83,27 @@ func TestInitClonesGitRegistry(t *testing.T) {
 	}
 }
 
+func TestInitWarnsAboutEmptySubmodule(t *testing.T) {
+	isolate(t)
+	reg := t.TempDir()
+	if err := os.CopyFS(reg, os.DirFS(exampleRegistry)); err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, reg, map[string]string{
+		".gitmodules": "[submodule \"tmux\"]\n\tpath = tmux\n\turl = https://example.com/tmux\n",
+	})
+	if err := os.Mkdir(filepath.Join(reg, "tmux"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "init", reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "warning: submodule tmux is empty") {
+		t.Errorf("init output:\n%s", out)
+	}
+}
+
 func TestInitClonesSubmodules(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
