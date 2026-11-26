@@ -100,7 +100,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, back
 	var inputs []install.Module
 	newCfg := map[string]config.ModuleConfig{}
 	for _, m := range mods {
-		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, overrides[m.Name], ask)
+		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, nil, overrides[m.Name], ask)
 		if err != nil {
 			return err
 		}
