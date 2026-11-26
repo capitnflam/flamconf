@@ -135,7 +135,7 @@ func TestInitClonesSubmodules(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out, "4 modules") {
+	if !strings.Contains(out, "4 modules") || strings.Contains(out, "warning") {
 		t.Errorf("init output:\n%s", out)
 	}
 	out, err = run(t, "show", "tmux")
