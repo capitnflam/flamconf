@@ -391,7 +391,7 @@ func decideStale(module string, rec config.InstalledFile) Action {
 // so st is accurate even if Apply stops part way. The caller saves st.
 func Apply(plan *Plan, st *config.State, opts Options) error {
 	if len(plan.Conflicts) > 0 {
-		return fmt.Errorf("%d files are in the way", len(plan.Conflicts))
+		return fmt.Errorf("plan has %d conflicts", len(plan.Conflicts))
 	}
 	if plan.NeedsSymlinks() {
 		if err := CheckSymlinks(opts.RenderedDir, opts.GOOS); err != nil {

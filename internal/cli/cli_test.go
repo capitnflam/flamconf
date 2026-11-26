@@ -14,8 +14,15 @@ const exampleRegistry = "../../examples/registry"
 // run executes flamconf with args.
 func run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
+	return runWithInput(t, "", args...)
+}
+
+// runWithInput executes flamconf with args, reading input as stdin.
+func runWithInput(t *testing.T, input string, args ...string) (string, error) {
+	t.Helper()
 	var out bytes.Buffer
 	cmd := NewRootCmd("test")
+	cmd.SetIn(strings.NewReader(input))
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
 	cmd.SetArgs(args)

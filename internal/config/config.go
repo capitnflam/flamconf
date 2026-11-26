@@ -22,7 +22,7 @@ const FileName = "config.yaml"
 
 // Config is the machine config.
 type Config struct {
-	Registry RegistryRef `yaml:"registry"`
+	Registry RegistryRef `yaml:"registry,omitempty"`
 	// Modules are the modules installed on this machine, by name.
 	Modules map[string]ModuleConfig `yaml:"modules,omitempty"`
 }

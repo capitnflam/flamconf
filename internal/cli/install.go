@@ -1,0 +1,285 @@
+package cli
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/capitnflam/flamconf/internal/config"
+	"github.com/capitnflam/flamconf/internal/install"
+	"github.com/capitnflam/flamconf/internal/registry"
+	"github.com/capitnflam/flamconf/internal/render"
+)
+
+func newInstallCmd(opts *rootOptions) *cobra.Command {
+	var (
+		sets   []string
+		backup bool
+		dryRun bool
+	)
+	cmd := &cobra.Command{
+		Use:   "install [module...]",
+		Short: "Install modules, or bring installed ones up to date",
+		Long: `Install modules from the registry, with the modules they require.
+
+With no module named, the modules already installed on this machine are
+installed again, which brings them up to date with the registry.
+
+Templates are filled with this machine's details and the module's variables.
+A variable is asked once and its answer saved; --set gives or changes one.
+
+flamconf never overwrites a file it did not create. If one is in the way,
+nothing is installed; --backup moves such files aside first.`,
+		Example: `  flamconf install zsh nvim
+  flamconf install git --set git.email=me@example.com
+  flamconf install --dry-run`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runInstall(cmd, opts, args, sets, backup, dryRun)
+		},
+	}
+	cmd.Flags().StringArrayVar(&sets, "set", nil, "set a variable, as module.variable=value (repeatable)")
+	cmd.Flags().BoolVar(&backup, "backup", false, "move files that are in the way aside to <name>"+install.BackupSuffix)
+	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "show what would change without changing anything")
+	return cmd
+}
+
+func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, backup, dryRun bool) error {
+	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
+	reg, err := opts.loadRegistry()
+	if err != nil {
+		return err
+	}
+	cfg, err := config.Load()
+	if errors.Is(err, config.ErrNotInitialized) {
+		cfg = &config.Config{} // --registry on a machine without init
+	} else if err != nil {
+		return err
+	}
+
+	names := args
+	if len(names) == 0 {
+		for n := range cfg.Modules {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		if len(names) == 0 {
+			return errors.New("nothing installed yet; name the modules to install (see `flamconf list`)")
+		}
+	}
+	mods, err := reg.InstallOrder(names)
+	if err != nil {
+		return err
+	}
+	overrides, err := parseSets(sets, mods)
+	if err != nil {
+		return err
+	}
+
+	goos := runtime.GOOS
+	facts, err := render.MachineFacts(goos)
+	if err != nil {
+		return err
+	}
+	renderedDir, err := config.RenderedDir()
+	if err != nil {
+		return err
+	}
+	st, err := config.LoadState()
+	if err != nil {
+		return err
+	}
+
+	ask := prompter(cmd.InOrStdin(), out)
+	var inputs []install.Module
+	newCfg := map[string]config.ModuleConfig{}
+	for _, m := range mods {
+		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, overrides[m.Name], ask)
+		if err != nil {
+			return err
+		}
+		newCfg[m.Name] = config.ModuleConfig{Vars: vars}
+		inputs = append(inputs, install.Module{
+			Module: m,
+			Data:   render.Data{Facts: facts, Module: m.Name, Vars: vars},
+		})
+	}
+
+	iopts := install.Options{GOOS: goos, RenderedDir: renderedDir, Backup: backup}
+	plan, err := install.Build(inputs, st, iopts)
+	if err != nil {
+		return err
+	}
+	if len(plan.Conflicts) > 0 {
+		fmt.Fprintln(errOut, "These files are in the way, so nothing was installed:")
+		for _, c := range plan.Conflicts {
+			fmt.Fprintf(errOut, "  %s: %s\n", tilde(c.Dest, facts.Home), c.Reason)
+		}
+		fmt.Fprintf(errOut, "Move them away, or pass --backup to have flamconf rename them to <name>%s.\n", install.BackupSuffix)
+		return fmt.Errorf("%s in the way", count(len(plan.Conflicts), "file is", "files are"))
+	}
+
+	if dryRun {
+		fmt.Fprintln(out, "Dry run: nothing is changed.")
+		printPlan(out, plan, facts.Home, false)
+		return nil
+	}
+
+	applyErr := install.Apply(plan, st, iopts)
+	if err := config.SaveState(st); err != nil && applyErr == nil {
+		applyErr = err
+	}
+	if applyErr != nil {
+		return applyErr
+	}
+	if cfg.Modules == nil {
+		cfg.Modules = map[string]config.ModuleConfig{}
+	}
+	for n, mc := range newCfg {
+		cfg.Modules[n] = mc
+	}
+	if err := config.Save(cfg); err != nil {
+		return err
+	}
+	printPlan(out, plan, facts.Home, true)
+
+	var lines []string
+	for _, m := range mods {
+		for _, c := range suggestedCommands(m, goos) {
+			lines = append(lines, fmt.Sprintf("  [%s]%s", m.Name, c[1:]))
+		}
+	}
+	if len(lines) > 0 {
+		fmt.Fprintln(out, "\nSuggested commands (flamconf does not run these):")
+		for _, l := range lines {
+			fmt.Fprintln(out, l)
+		}
+	}
+	return nil
+}
+
+// parseSets reads --set module.variable=value flags. Each must name a
+// variable of a module being installed.
+func parseSets(sets []string, mods []*registry.Module) (map[string]map[string]string, error) {
+	known := map[string]*registry.Module{}
+	for _, m := range mods {
+		known[m.Name] = m
+	}
+	out := map[string]map[string]string{}
+	for _, s := range sets {
+		key, value, ok := strings.Cut(s, "=")
+		mod, name, dotted := strings.Cut(key, ".")
+		if !ok || !dotted || mod == "" || name == "" {
+			return nil, fmt.Errorf("--set %q: expected module.variable=value", s)
+		}
+		m, ok := known[mod]
+		if !ok {
+			return nil, fmt.Errorf("--set %q: module %s is not being installed", s, mod)
+		}
+		if _, ok := m.Variables[name]; !ok {
+			return nil, fmt.Errorf("--set %q: module %s has no variable %q", s, mod, name)
+		}
+		if out[mod] == nil {
+			out[mod] = map[string]string{}
+		}
+		out[mod][name] = value
+	}
+	return out, nil
+}
+
+// prompter asks for variables on in, one line each.
+func prompter(in io.Reader, out io.Writer) install.Asker {
+	r := bufio.NewReader(in)
+	return func(module, name string, v registry.Variable) (string, bool, error) {
+		label := fmt.Sprintf("%s (%s.%s)", v.Prompt, module, name)
+		if v.Default != nil {
+			label += fmt.Sprintf(" [%v]", v.Default)
+		}
+		fmt.Fprint(out, label+": ")
+		line, err := r.ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return "", false, err
+		}
+		if errors.Is(err, io.EOF) {
+			fmt.Fprintln(out) // keep the output tidy when input runs out
+		}
+		line = strings.TrimRight(line, "\r\n")
+		return line, line != "", nil
+	}
+}
+
+var verbs = map[install.Kind][2]string{
+	install.Create:    {"create", "created"},
+	install.Update:    {"update", "updated"},
+	install.Adopt:     {"replace", "replaced"},
+	install.Replace:   {"replace", "replaced"},
+	install.Unchanged: {"unchanged", "unchanged"},
+	install.Skip:      {"keep", "kept"},
+	install.Remove:    {"remove", "removed"},
+	install.Untrack:   {"untrack", "untracked"},
+}
+
+func printPlan(w io.Writer, plan *install.Plan, home string, done bool) {
+	tense := 0
+	if done {
+		tense = 1
+	}
+	module := ""
+	for _, a := range plan.Actions {
+		if a.Module != module {
+			module = a.Module
+			fmt.Fprintln(w, module)
+		}
+		line := fmt.Sprintf("  %-9s %s", verbs[a.Kind][tense], tilde(a.Dest, home))
+		switch {
+		case a.Kind == install.Skip:
+			line += " (already there; yours, not managed)"
+		case a.Kind == install.Untrack:
+			line += " (no longer in the module, but changed since install: left in place)"
+		case a.Kind == install.Remove:
+			line += " (no longer in the module)"
+		case a.Once:
+			line += " (copy; yours from now on)"
+		case a.Install == registry.InstallLink:
+			line += " -> " + tilde(a.Target, home)
+		default:
+			line += " (copy)"
+		}
+		switch a.Kind {
+		case install.Adopt:
+			line += " [had the same content]"
+		case install.Replace:
+			line += " [old one moved to " + tilde(a.Backup, home) + "]"
+		}
+		fmt.Fprintln(w, line)
+	}
+}
+
+// count formats n with the singular or plural phrase.
+func count(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+// tilde shortens a path under home to start with ~.
+func tilde(p, home string) string {
+	if home == "" {
+		return p
+	}
+	rel, err := filepath.Rel(home, p)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return p
+	}
+	if rel == "." {
+		return "~"
+	}
+	return "~" + string(filepath.Separator) + rel
+}

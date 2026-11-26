@@ -108,6 +108,17 @@ func printModule(w io.Writer, m *registry.Module, goos string) {
 		fmt.Fprintln(w, "  (none)")
 	}
 
+	if cmds := suggestedCommands(m, goos); len(cmds) > 0 {
+		fmt.Fprintln(w, "\nSuggested commands (flamconf does not run these):")
+		for _, c := range cmds {
+			fmt.Fprintln(w, c)
+		}
+	}
+}
+
+// suggestedCommands returns a module's commands for goos, formatted as
+// indented lines ready to print.
+func suggestedCommands(m *registry.Module, goos string) []string {
 	var cmds []string
 	for _, c := range m.Commands {
 		run, ok := c.Run.For(goos)
@@ -120,10 +131,5 @@ func printModule(w io.Writer, m *registry.Module, goos string) {
 		}
 		cmds = append(cmds, line)
 	}
-	if len(cmds) > 0 {
-		fmt.Fprintln(w, "\nSuggested commands (flamconf does not run these):")
-		for _, c := range cmds {
-			fmt.Fprintln(w, c)
-		}
-	}
+	return cmds
 }
