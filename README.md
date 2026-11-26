@@ -21,6 +21,7 @@ flamconf list                                   # modules in the registry
 flamconf show zsh                               # files, variables, suggested commands
 flamconf show nvim --os windows                 # the same, as seen on another OS
 flamconf install zsh nvim                       # install modules (and what they require)
+flamconf install --file machine.yaml            # install the modules and answers in a file
 flamconf install --dry-run                      # what reinstalling would change
 flamconf install                                # bring installed modules up to date
 ```
@@ -100,6 +101,33 @@ would install is simply replaced. `--dry-run` (`-n`) shows what would change.
 
 At the end, flamconf prints the modules' suggested `commands`. It never runs
 them.
+
+### Install files
+
+To set up a machine the same way every time, list its modules and your
+answers in an install file and pass it with `--file` (`-f`):
+
+```yaml
+# machine.yaml
+modules:
+  git:
+    vars:
+      email: me@example.com    # git's `name` is not given, so it is asked
+  nvim:                        # a module with nothing to answer
+```
+
+```sh
+flamconf install --file machine.yaml
+```
+
+The file can answer all of a module's variables, some, or none: the ones it
+leaves out are asked (or saved answers are used), as for any install. So the
+file can hold what is the same everywhere and leave per-machine values to be
+asked. An answer in the file replaces a saved one, and `--set` beats both.
+Modules named on the command line are installed as well as the file's.
+A module or variable the registry doesn't have, or an unknown field, is an
+error, so a typo can't slip through. See
+[`examples/machine.yaml`](examples/machine.yaml).
 
 ## Templates
 

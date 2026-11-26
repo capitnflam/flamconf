@@ -1,0 +1,9 @@
+# An install file for examples/registry: the modules this machine gets, and
+# answers to some of their variables. Install it with
+#   flamconf --registry examples/registry install --file examples/machine.yaml
+# Variables left out (here git's `name`) are asked as usual.
+modules:
+  git:
+    vars:
+      email: me@example.com
+  nvim:          # no variables to answer

@@ -21,6 +21,7 @@ import (
 func newInstallCmd(opts *rootOptions) *cobra.Command {
 	var (
 		sets   []string
+		file   string
 		backup bool
 		dryRun bool
 	)
@@ -35,22 +36,28 @@ installed again, which brings them up to date with the registry.
 Templates are filled with this machine's details and the module's variables.
 A variable is asked once and its answer saved; --set gives or changes one.
 
+--file reads the modules to install, and answers to their variables, from a
+YAML file, so the same setup can be installed again on any machine. Variables
+the file leaves out are asked as usual.
+
 flamconf never overwrites a file it did not create. If one is in the way,
 nothing is installed; --backup moves such files aside first.`,
 		Example: `  flamconf install zsh nvim
   flamconf install git --set git.email=me@example.com
+  flamconf install --file machine.yaml
   flamconf install --dry-run`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runInstall(cmd, opts, args, sets, backup, dryRun)
+			return runInstall(cmd, opts, args, sets, file, backup, dryRun)
 		},
 	}
 	cmd.Flags().StringArrayVar(&sets, "set", nil, "set a variable, as module.variable=value (repeatable)")
+	cmd.Flags().StringVarP(&file, "file", "f", "", "install the modules listed in this file, with its variable answers")
 	cmd.Flags().BoolVar(&backup, "backup", false, "move files that are in the way aside to <name>"+install.BackupSuffix)
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "show what would change without changing anything")
 	return cmd
 }
 
-func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, backup, dryRun bool) error {
+func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file string, backup, dryRun bool) error {
 	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	reg, err := opts.loadRegistry()
 	if err != nil {
@@ -63,7 +70,17 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, back
 		return err
 	}
 
+	var inFile *config.InstallFile
+	if file != "" {
+		if inFile, err = config.LoadInstallFile(file); err != nil {
+			return err
+		}
+	}
+
 	names := args
+	if inFile != nil {
+		names = append(inFile.ModuleNames(), args...)
+	}
 	if len(names) == 0 {
 		for n := range cfg.Modules {
 			names = append(names, n)
@@ -80,6 +97,16 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, back
 	overrides, err := parseSets(sets, mods)
 	if err != nil {
 		return err
+	}
+	given := map[string]map[string]any{}
+	if inFile != nil {
+		for _, m := range mods {
+			vars := inFile.Modules[m.Name].Vars
+			if err := install.CheckVars(m, vars, file); err != nil {
+				return err
+			}
+			given[m.Name] = vars
+		}
 	}
 
 	goos := runtime.GOOS
@@ -100,7 +127,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, back
 	var inputs []install.Module
 	newCfg := map[string]config.ModuleConfig{}
 	for _, m := range mods {
-		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, nil, overrides[m.Name], ask)
+		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, given[m.Name], overrides[m.Name], ask)
 		if err != nil {
 			return err
 		}
