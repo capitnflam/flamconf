@@ -41,16 +41,17 @@ validated before the machine config is written.`,
 				ref.Path, ref.Git = path, true
 			}
 
-			reg, err := registry.Load(ref.Path)
-			if err != nil {
-				return err
-			}
+			// Warn before validating: an empty submodule can be why it fails.
 			empty, err := registry.EmptySubmodules(ref.Path)
 			if err != nil {
 				return err
 			}
 			for _, p := range empty {
 				fmt.Fprintf(cmd.ErrOrStderr(), "warning: submodule %s is empty; modules inside it are missing (run `git submodule update --init --recursive` in %s)\n", p, ref.Path)
+			}
+			reg, err := registry.Load(ref.Path)
+			if err != nil {
+				return err
 			}
 			if err := config.Save(&config.Config{Registry: ref}); err != nil {
 				return err

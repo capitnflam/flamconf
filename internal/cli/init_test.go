@@ -104,6 +104,26 @@ func TestInitWarnsAboutEmptySubmodule(t *testing.T) {
 	}
 }
 
+func TestInitWarnsAboutEmptySubmoduleEvenWhenInvalid(t *testing.T) {
+	isolate(t)
+	reg := t.TempDir()
+	writeFiles(t, reg, map[string]string{
+		"registry.yaml":   "name: r\n",
+		".gitmodules":     "[submodule \"zsh/plugins\"]\n\tpath = zsh/plugins\n",
+		"zsh/module.yaml": "name: zsh\nfiles: [{src: plugins/init.zsh, dest: ~/.zsh/init.zsh}]\n",
+	})
+	if err := os.Mkdir(filepath.Join(reg, "zsh", "plugins"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "init", reg)
+	if err == nil {
+		t.Fatal("expected a validation error")
+	}
+	if !strings.Contains(out, "warning: submodule zsh/plugins is empty") {
+		t.Errorf("init output:\n%s", out)
+	}
+}
+
 func TestInitClonesSubmodules(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
