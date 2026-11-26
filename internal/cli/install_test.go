@@ -194,3 +194,94 @@ func TestInitKeepsInstalledModules(t *testing.T) {
 		t.Errorf("install after init: %v\n%s", err, out)
 	}
 }
+
+const exampleInstallFile = "../../examples/machine.yaml"
+
+func TestInstallFromFile(t *testing.T) {
+	home := isolateHome(t)
+	out, err := runWithInput(t, "Flam\n", "--registry", exampleRegistry, "install", "--file", exampleInstallFile)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if strings.Contains(out, "Git email") || !strings.Contains(out, "Your full name (git.name): ") {
+		t.Errorf("only the unanswered variable should be asked:\n%s", out)
+	}
+	gitconfig, err := os.ReadFile(filepath.Join(home, ".gitconfig"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(gitconfig), "email = me@example.com") || !strings.Contains(string(gitconfig), "name = Flam") {
+		t.Errorf(".gitconfig:\n%s", gitconfig)
+	}
+	if _, err := os.Stat(filepath.Join(nvimDir(home), "init.lua")); err != nil {
+		t.Errorf("nvim should be installed: %v", err)
+	}
+
+	// The file's answer replaces a different saved one, and --set beats the file.
+	if _, err := run(t, "--registry", exampleRegistry, "install", "git", "--set", "git.email=other@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(t, "--registry", exampleRegistry, "install", "-f", exampleInstallFile); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".gitconfig")); !strings.Contains(string(b), "email = me@example.com") {
+		t.Errorf("install file should win over the saved answer:\n%s", b)
+	}
+	if _, err := run(t, "--registry", exampleRegistry, "install", "-f", exampleInstallFile, "--set", "git.email=set@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".gitconfig")); !strings.Contains(string(b), "email = set@example.com") {
+		t.Errorf("--set should win over the install file:\n%s", b)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Modules["git"].Vars["name"]; got != "Flam" {
+		t.Errorf("saved name = %v", got)
+	}
+}
+
+func TestInstallFromFileErrors(t *testing.T) {
+	isolateHome(t)
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{"missing file", []string{"--file", filepath.Join(dir, "nope.yaml")}, "nope.yaml"},
+		{"unknown module", []string{"--file", write("emacs.yaml", "modules:\n  emacs:\n")}, `no module "emacs"`},
+		{"unknown variable", []string{"--file", write("typo.yaml", "modules:\n  git:\n    vars:\n      mail: x\n")}, `module git has no variable "mail"`},
+		{"unanswered, no input", []string{"--file", write("partial.yaml", "modules:\n  git:\n    vars:\n      email: x\n")}, "pass --set git.name=VALUE"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := run(t, append([]string{"--registry", exampleRegistry, "install"}, tc.args...)...)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("error = %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestInstallFromFileWithNamedModules(t *testing.T) {
+	isolateHome(t)
+	path := filepath.Join(t.TempDir(), "machine.yaml")
+	if err := os.WriteFile(path, []byte("modules:\n  git:\n    vars:\n      email: e\n      name: n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "--registry", exampleRegistry, "install", "nvim", "--file", path, "--dry-run")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "git\n") || !strings.Contains(out, "nvim\n") {
+		t.Errorf("both the file's and the named modules should be installed:\n%s", out)
+	}
+}
