@@ -1,0 +1,180 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"runtime"
+	"sort"
+
+	"github.com/spf13/cobra"
+
+	"github.com/capitnflam/flamconf/internal/config"
+	"github.com/capitnflam/flamconf/internal/install"
+	"github.com/capitnflam/flamconf/internal/registry"
+	"github.com/capitnflam/flamconf/internal/render"
+)
+
+func newStatusCmd(opts *rootOptions) *cobra.Command {
+	return &cobra.Command{
+		Use:   "status [module...]",
+		Short: "Show whether installed files match the registry",
+		Long: `Show each file of the installed modules (or of the modules named) and
+whether it matches what ` + "`flamconf install`" + ` would put there.
+
+A file can be in sync, missing, out of date (install updates it), edited or
+replaced by you or an app, a link that points elsewhere or at nothing, or in
+the way. Nothing is changed.`,
+		Example: `  flamconf status
+  flamconf status zsh`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			reports, home, err := checkModules(opts, args)
+			if err != nil {
+				return err
+			}
+			printStatus(cmd.OutOrStdout(), reports, home)
+			return nil
+		},
+	}
+}
+
+// moduleReport is the state of one module's files, or why they can't be
+// checked.
+type moduleReport struct {
+	name  string
+	files []install.FileStatus
+	err   error
+}
+
+// checkModules works out the state of the files of the modules named, or of
+// the installed modules if none is named, using the saved variable answers.
+// It returns the home folder too, for printing.
+func checkModules(opts *rootOptions, names []string) ([]moduleReport, string, error) {
+	reg, err := opts.loadRegistry()
+	if err != nil {
+		return nil, "", err
+	}
+	cfg, err := config.Load()
+	if errors.Is(err, config.ErrNotInitialized) {
+		cfg = &config.Config{} // --registry on a machine without init
+	} else if err != nil {
+		return nil, "", err
+	}
+	st, err := config.LoadState()
+	if err != nil {
+		return nil, "", err
+	}
+	if len(names) == 0 {
+		seen := map[string]bool{}
+		for n := range cfg.Modules {
+			seen[n] = true
+		}
+		for n := range st.Modules {
+			seen[n] = true
+		}
+		for n := range seen {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		if len(names) == 0 {
+			return nil, "", errors.New("nothing installed yet; name the modules to check (see `flamconf list`)")
+		}
+	}
+
+	goos := runtime.GOOS
+	facts, err := render.MachineFacts(goos)
+	if err != nil {
+		return nil, "", err
+	}
+	renderedDir, err := config.RenderedDir()
+	if err != nil {
+		return nil, "", err
+	}
+	iopts := install.Options{GOOS: goos, RenderedDir: renderedDir}
+
+	var reports []moduleReport
+	for _, n := range names {
+		r := moduleReport{name: n}
+		r.files, r.err = checkModule(reg, n, cfg, st, facts, iopts)
+		reports = append(reports, r)
+	}
+	return reports, facts.Home, nil
+}
+
+func checkModule(reg *registry.Registry, name string, cfg *config.Config, st *config.State, facts render.Facts, iopts install.Options) ([]install.FileStatus, error) {
+	m, err := reg.Module(name)
+	if err != nil {
+		return nil, err
+	}
+	if !m.SupportsOS(iopts.GOOS) {
+		return nil, fmt.Errorf("not for %s", iopts.GOOS)
+	}
+	vars, err := install.ResolveVars(m, cfg.Modules[name].Vars, nil, nil, nil)
+	if err != nil {
+		return nil, fmt.Errorf("%w (or run `flamconf install %s` to answer it)", err, name)
+	}
+	in := install.Module{Module: m, Data: render.Data{Facts: facts, Module: name, Vars: vars}}
+	return install.Status([]install.Module{in}, st, iopts)
+}
+
+// statusHint says what install does about a file in each state.
+var statusHint = map[install.State]string{
+	install.Missing:    "install creates it",
+	install.Outdated:   "install updates it",
+	install.Broken:     "install fixes it",
+	install.Edited:     "a copy changed since install; install won't overwrite it",
+	install.Replaced:   "install won't overwrite it",
+	install.Retargeted: "install won't overwrite it",
+	install.Blocked:    "install won't overwrite it without --backup",
+}
+
+func printStatus(w io.Writer, reports []moduleReport, home string) {
+	total, off, failed := 0, 0, 0
+	for _, r := range reports {
+		fmt.Fprintln(w, r.name)
+		if r.err != nil {
+			fmt.Fprintf(w, "  can't check: %v\n", r.err)
+			failed++
+			continue
+		}
+		for _, f := range r.files {
+			total++
+			line := fmt.Sprintf("  %-11s %s", f.State, tilde(f.Dest, home))
+			if f.State == install.InSync || f.State == install.Kept {
+				switch {
+				case f.Once:
+					line += " (once; not managed)"
+				case f.Install == registry.InstallLink:
+					line += " (link)"
+				default:
+					line += " (copy)"
+				}
+				fmt.Fprintln(w, line)
+				continue
+			}
+			off++
+			note := f.Detail
+			if h := statusHint[f.State]; h != "" {
+				if note != "" {
+					note += "; "
+				}
+				note += h
+			}
+			fmt.Fprintf(w, "%s (%s)\n", line, note)
+		}
+	}
+	fmt.Fprintln(w)
+	switch {
+	case off == 0:
+		fmt.Fprintf(w, "All %s in sync.\n", count(total, "file is", "files are"))
+	default:
+		verb := "need"
+		if off == 1 {
+			verb = "needs"
+		}
+		fmt.Fprintf(w, "%d of %s %s attention.\n", off, count(total, "file", "files"), verb)
+	}
+	if failed > 0 {
+		fmt.Fprintf(w, "%s can't be checked.\n", count(failed, "module", "modules"))
+	}
+}
