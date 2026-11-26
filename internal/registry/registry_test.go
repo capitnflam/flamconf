@@ -218,3 +218,43 @@ func TestFoldersWithoutManifestAreIgnored(t *testing.T) {
 		t.Errorf("modules = %s, want a", got)
 	}
 }
+
+func TestInstallOrder(t *testing.T) {
+	reg := &Registry{Name: "r", Modules: map[string]*Module{}}
+	for name, deps := range map[string][]string{
+		"a": nil, "b": {"a"}, "c": {"b", "a"}, "x": {"y"}, "y": {"z"}, "z": {"x"},
+	} {
+		reg.Modules[name] = &Module{Name: name, Requires: deps}
+	}
+	for _, tc := range []struct {
+		names   []string
+		want    string
+		wantErr string
+	}{
+		{names: []string{"a"}, want: "a"},
+		{names: []string{"c"}, want: "a,b,c"},
+		{names: []string{"b", "c", "a"}, want: "a,b,c"},
+		{names: []string{"x"}, wantErr: "loop: x -> y -> z -> x"},
+		{names: []string{"nope"}, wantErr: `no module "nope"`},
+	} {
+		t.Run(strings.Join(tc.names, ","), func(t *testing.T) {
+			mods, err := reg.InstallOrder(tc.names)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, m := range mods {
+				got = append(got, m.Name)
+			}
+			if strings.Join(got, ",") != tc.want {
+				t.Errorf("order = %v, want %s", got, tc.want)
+			}
+		})
+	}
+}
