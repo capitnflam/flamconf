@@ -60,6 +60,52 @@ type FileStatus struct {
 	State  State
 	// Detail says more about the state, such as where a link points.
 	Detail string
+
+	src     string // the registry file
+	content []byte // what install writes, when it isn't src as is
+	keep    bool   // a dropped file that install leaves in place
+}
+
+// Contents returns what the file holds now and what it would hold after
+// install, ignoring whether install would refuse to touch it. A side that
+// doesn't exist (a missing file, a broken link, a file install removes) is
+// nil.
+func (s FileStatus) Contents() (installed, wanted []byte, err error) {
+	installed, err = readIfExists(s.Dest)
+	if err != nil {
+		return nil, nil, err
+	}
+	switch {
+	case s.State == Dropped:
+		if s.keep {
+			wanted = installed
+		}
+	case s.State == Kept:
+		wanted = installed
+	case s.content != nil:
+		wanted = s.content
+	default:
+		if wanted, err = os.ReadFile(s.src); err != nil {
+			return nil, nil, err
+		}
+	}
+	return installed, wanted, nil
+}
+
+// readIfExists reads path, following links, or returns nil if it (or what
+// it links to) does not exist.
+func readIfExists(path string) ([]byte, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if b == nil {
+		b = []byte{}
+	}
+	return b, nil
 }
 
 // Status compares the files of mods with what is on disk and with what
@@ -92,6 +138,7 @@ func Status(mods []Module, st *config.State, opts Options) ([]FileStatus, error)
 			s := FileStatus{Module: m.Name, Dest: rec.Dest, Install: rec.Install, State: Dropped,
 				Detail: "no longer in the module; install removes it"}
 			if decideStale(m.Name, rec).Kind == Untrack {
+				s.keep = true
 				s.Detail = "no longer in the module, and changed since install; install leaves it and stops tracking it"
 			}
 			out = append(out, s)
@@ -102,7 +149,8 @@ func Status(mods []Module, st *config.State, opts Options) ([]FileStatus, error)
 
 // check works out the state of one file. It mirrors decide.
 func check(it item, st *config.State) (FileStatus, error) {
-	s := FileStatus{Module: it.module, Dest: it.dest, Install: it.install, Once: it.once, Template: it.template}
+	s := FileStatus{Module: it.module, Dest: it.dest, Install: it.install, Once: it.once, Template: it.template,
+		src: it.src, content: it.content}
 	if it.install == registry.InstallLink && !it.once {
 		s.Target = it.src
 		if it.template {
