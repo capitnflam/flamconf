@@ -59,21 +59,8 @@ func TestInitClonesGitRegistry(t *testing.T) {
 	if err := os.CopyFS(repo, os.DirFS(exampleRegistry)); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{
-		{"init", "-q"},
-		{"add", "."},
-		{"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "init"},
-	} {
-		git := exec.Command("git", args...)
-		git.Dir = repo
-		if out, err := git.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	url := "file://" + filepath.ToSlash(repo)
-	if !strings.HasPrefix(filepath.ToSlash(repo), "/") {
-		url = "file:///" + filepath.ToSlash(repo) // Windows drive path
-	}
+	gitCommitAll(t, repo)
+	url := fileURL(repo)
 
 	if _, err := run(t, "init", url); err != nil {
 		t.Fatal(err)
@@ -93,5 +80,133 @@ func TestInitClonesGitRegistry(t *testing.T) {
 	}
 	if _, err := run(t, "init", "--force", url); err != nil {
 		t.Errorf("init --force: %v", err)
+	}
+}
+
+func TestInitWarnsAboutEmptySubmodule(t *testing.T) {
+	isolate(t)
+	reg := t.TempDir()
+	if err := os.CopyFS(reg, os.DirFS(exampleRegistry)); err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, reg, map[string]string{
+		".gitmodules": "[submodule \"tmux\"]\n\tpath = tmux\n\turl = https://example.com/tmux\n",
+	})
+	if err := os.Mkdir(filepath.Join(reg, "tmux"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "init", reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "warning: submodule tmux is empty") {
+		t.Errorf("init output:\n%s", out)
+	}
+}
+
+func TestInitWarnsAboutEmptySubmoduleEvenWhenInvalid(t *testing.T) {
+	isolate(t)
+	reg := t.TempDir()
+	writeFiles(t, reg, map[string]string{
+		"registry.yaml":   "name: r\n",
+		".gitmodules":     "[submodule \"zsh/plugins\"]\n\tpath = zsh/plugins\n",
+		"zsh/module.yaml": "name: zsh\nfiles: [{src: plugins/init.zsh, dest: ~/.zsh/init.zsh}]\n",
+	})
+	if err := os.Mkdir(filepath.Join(reg, "zsh", "plugins"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "init", reg)
+	if err == nil {
+		t.Fatal("expected a validation error")
+	}
+	if !strings.Contains(out, "warning: submodule zsh/plugins is empty") {
+		t.Errorf("init output:\n%s", out)
+	}
+}
+
+func TestInitClonesSubmodules(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	isolate(t)
+	// Git refuses file:// submodules unless allowed; the env config reaches
+	// the git processes flamconf starts.
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "protocol.file.allow")
+	t.Setenv("GIT_CONFIG_VALUE_0", "always")
+
+	// A module kept in its own repo, added to the registry as a submodule.
+	sub := t.TempDir()
+	writeFiles(t, sub, map[string]string{
+		"module.yaml": "name: tmux\nfiles: [{src: tmux.conf, dest: ~/.tmux.conf}]\n",
+		"tmux.conf":   "set -g mouse on\n",
+	})
+	gitCommitAll(t, sub)
+
+	repo := t.TempDir()
+	if err := os.CopyFS(repo, os.DirFS(exampleRegistry)); err != nil {
+		t.Fatal(err)
+	}
+	gitCommitAll(t, repo)
+	git(t, repo, "submodule", "add", "-q", fileURL(sub), "tmux")
+	gitCommitAll(t, repo)
+
+	out, err := run(t, "init", fileURL(repo))
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "4 modules") || strings.Contains(out, "warning") {
+		t.Errorf("init output:\n%s", out)
+	}
+	out, err = run(t, "show", "tmux")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "tmux.conf -> ~/.tmux.conf") {
+		t.Errorf("show tmux:\n%s", out)
+	}
+}
+
+// git runs a git command in dir and fails the test if it fails.
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	args = append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// gitCommitAll makes dir a git repo if needed and commits everything in it.
+func gitCommitAll(t *testing.T, dir string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+		git(t, dir, "init", "-q")
+	}
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "commit")
+}
+
+// fileURL returns a file:// URL for a local folder, on any OS.
+func fileURL(dir string) string {
+	p := filepath.ToSlash(dir)
+	if !strings.HasPrefix(p, "/") {
+		return "file:///" + p // Windows drive path
+	}
+	return "file://" + p
+}
+
+// writeFiles writes slash-separated paths and contents under root.
+func writeFiles(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for p, content := range files {
+		full := filepath.Join(root, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
