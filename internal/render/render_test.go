@@ -1,0 +1,119 @@
+package render
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func testData(home string) Data {
+	return Data{
+		Facts:  Facts{OS: "linux", Arch: "amd64", Hostname: "box", User: "flam", Home: home},
+		Module: "zsh",
+		Vars:   map[string]any{"editor": "nvim", "work": true},
+	}
+}
+
+func TestText(t *testing.T) {
+	t.Setenv("FLAMCONF_TEST_VAR", "from-env")
+	for _, tc := range []struct {
+		name, text, want, wantErr string
+	}{
+		{name: "facts", text: "{{ .OS }}/{{ .Arch }} {{ .User }}@{{ .Hostname }} {{ .Module }}", want: "linux/amd64 flam@box zsh"},
+		{name: "vars", text: "EDITOR={{ .Vars.editor }}", want: "EDITOR=nvim"},
+		{name: "typed var", text: "{{ if .Vars.work }}work{{ end }}", want: "work"},
+		{name: "env", text: `{{ env "FLAMCONF_TEST_VAR" }}`, want: "from-env"},
+		{name: "crlf kept", text: "a\r\n{{ .OS }}\r\n", want: "a\r\nlinux\r\n"},
+		{name: "unknown var", text: "{{ .Vars.edtior }}", wantErr: "edtior"},
+		{name: "unknown field", text: "{{ .Shell }}", wantErr: "Shell"},
+		{name: "syntax", text: "{{ .OS ", wantErr: "unclosed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Text("t", tc.text, testData("/home/flam"))
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error = %v, want it to mention %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "zshrc.tmpl")
+	if err := os.WriteFile(path, []byte("export EDITOR={{ .Vars.editor }}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := File(path, testData("/home/flam"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "export EDITOR=nvim\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestDest(t *testing.T) {
+	home := t.TempDir()
+	abs := filepath.Join(t.TempDir(), "elsewhere")
+	t.Setenv("FLAMCONF_TEST_DIR", abs)
+	for _, tc := range []struct {
+		name, raw, want, wantErr string
+	}{
+		{name: "home", raw: "~", want: home},
+		{name: "under home", raw: "~/.config/nvim", want: filepath.Join(home, ".config", "nvim")},
+		{name: "template", raw: "~/.config/{{ .Module }}", want: filepath.Join(home, ".config", "zsh")},
+		{name: "env", raw: `{{ env "FLAMCONF_TEST_DIR" }}/nvim`, want: filepath.Join(abs, "nvim")},
+		{name: "absolute", raw: filepath.ToSlash(abs) + "/x", want: filepath.Join(abs, "x")},
+		{name: "cleaned", raw: "~/a/../b/", want: filepath.Join(home, "b")},
+		{name: "relative", raw: ".zshrc", wantErr: "absolute"},
+		{name: "tilde user", raw: "~bob/.zshrc", wantErr: "absolute"},
+		{name: "empty env", raw: `{{ env "FLAMCONF_TEST_UNSET" }}/nvim`, wantErr: "FLAMCONF_TEST_UNSET is not set"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Dest(tc.raw, testData(home))
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Dest = %q, error = %v, want it to mention %q", got, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Errorf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestMachineFacts(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	f, err := MachineFacts("darwin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.OS != "darwin" || f.Home != home || f.Arch == "" {
+		t.Errorf("facts = %+v", f)
+	}
+	if strings.Contains(f.User, `\`) {
+		t.Errorf("user %q should not carry a domain", f.User)
+	}
+}
+
+func TestIsTemplate(t *testing.T) {
+	if !IsTemplate("zshrc.tmpl") || IsTemplate("zshrc") || IsTemplate("tmpl") {
+		t.Error("IsTemplate is wrong")
+	}
+}
