@@ -20,8 +20,8 @@ func newInitCmd() *cobra.Command {
 		Long: `Point this machine at a registry.
 
 A local folder is used where it is. Anything else is treated as a git URL and
-cloned into flamconf's config folder. The registry is validated before the
-machine config is written.`,
+cloned, with its submodules, into flamconf's config folder. The registry is
+validated before the machine config is written.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			source := args[0]
@@ -73,7 +73,7 @@ func cloneRegistry(cmd *cobra.Command, url string, force bool) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return "", err
 	}
-	git := exec.Command("git", "clone", "--", url, dest)
+	git := exec.Command("git", "clone", "--recurse-submodules", "--", url, dest)
 	git.Stdout = cmd.ErrOrStderr()
 	git.Stderr = cmd.ErrOrStderr()
 	if err := git.Run(); err != nil {
