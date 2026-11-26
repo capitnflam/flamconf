@@ -22,6 +22,10 @@ flamconf show zsh                               # files, variables, suggested co
 flamconf show nvim --os windows                 # the same, as seen on another OS
 ```
 
+A git registry is cloned with its submodules, so a module can live in its own
+repo. For a local folder, run `git submodule update --init --recursive` there
+yourself; `init` warns about any submodule folder that is still empty.
+
 Any command can use a registry folder directly with `--registry <path>`
 instead of the one set by `init`.
 
