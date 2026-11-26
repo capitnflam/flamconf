@@ -50,8 +50,10 @@ format; keep it in sync with the code.
 ```
 cmd/flamconf/        main package, thin entry point
 internal/cli/        cobra commands, one file per command (+ _test.go)
-internal/config/     machine config and flamconf's folders (registry clone, rendered templates)
+internal/config/     machine config, install state and flamconf's folders (registry clone, rendered templates)
 internal/registry/   loading and validating registry.yaml and module.yaml
+internal/render/     filling templates and dest paths with machine facts and variables
+internal/install/    planning and applying installs, tracking installed files
 examples/registry/   a complete example registry, used by tests
 ```
 

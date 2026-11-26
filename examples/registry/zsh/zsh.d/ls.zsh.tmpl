@@ -1,0 +1,5 @@
+{{ if eq .OS "darwin" -}}
+alias ls='ls -G'
+{{ else -}}
+alias ls='ls --color=auto'
+{{ end -}}
