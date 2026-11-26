@@ -1,7 +1,7 @@
 // Package config reads and writes the per-machine flamconf configuration:
-// which registry this machine uses (and, later, its chosen modules and
-// variable answers). It lives outside the registry so one registry can serve
-// many machines.
+// which registry this machine uses, the modules chosen for it and the answers
+// to their variables, and the state of the files flamconf installed. It lives
+// outside the registry so one registry can serve many machines.
 package config
 
 import (
@@ -22,7 +22,15 @@ const FileName = "config.yaml"
 
 // Config is the machine config.
 type Config struct {
-	Registry RegistryRef `yaml:"registry"`
+	Registry RegistryRef `yaml:"registry,omitempty"`
+	// Modules are the modules installed on this machine, by name.
+	Modules map[string]ModuleConfig `yaml:"modules,omitempty"`
+}
+
+// ModuleConfig is this machine's settings for one installed module.
+type ModuleConfig struct {
+	// Vars holds the values of the module's variables, so they are asked once.
+	Vars map[string]any `yaml:"vars,omitempty"`
 }
 
 // RegistryRef records where the registry came from and where it is on disk.

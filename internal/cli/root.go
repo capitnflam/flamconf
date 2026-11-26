@@ -33,6 +33,7 @@ func NewRootCmd(version string) *cobra.Command {
 		newInitCmd(),
 		newListCmd(opts),
 		newShowCmd(opts),
+		newInstallCmd(opts),
 	)
 	return cmd
 }
@@ -45,6 +46,10 @@ func (o *rootOptions) loadRegistry() (*registry.Registry, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, err
+	}
+	if cfg.Registry.Path == "" {
+		// The config was written by an install run with --registry.
+		return nil, config.ErrNotInitialized
 	}
 	return registry.Load(cfg.Registry.Path)
 }

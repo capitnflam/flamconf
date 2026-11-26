@@ -148,3 +148,42 @@ func readYAML(path string, out any) error {
 	}
 	return nil
 }
+
+// InstallOrder returns the named modules and every module they require,
+// each listed after the modules it requires and only once.
+func (r *Registry) InstallOrder(names []string) ([]*Module, error) {
+	const (
+		visiting = 1
+		done     = 2
+	)
+	state := map[string]int{}
+	var order []*Module
+	var visit func(name string, path []string) error
+	visit = func(name string, path []string) error {
+		switch state[name] {
+		case done:
+			return nil
+		case visiting:
+			return fmt.Errorf("modules require each other in a loop: %s", strings.Join(append(path, name), " -> "))
+		}
+		m, err := r.Module(name)
+		if err != nil {
+			return err
+		}
+		state[name] = visiting
+		for _, dep := range m.Requires {
+			if err := visit(dep, append(path, name)); err != nil {
+				return err
+			}
+		}
+		state[name] = done
+		order = append(order, m)
+		return nil
+	}
+	for _, n := range names {
+		if err := visit(n, nil); err != nil {
+			return nil, err
+		}
+	}
+	return order, nil
+}

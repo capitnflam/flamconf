@@ -9,7 +9,7 @@ variables:
 files:
   - src: zshrc.tmpl     # one file, rendered, then linked to the rendered copy
     dest: ~/.zshrc
-  - src: zsh.d/         # a whole folder tree, each file linked
+  - src: zsh.d/         # a whole folder tree, each file linked (ls.zsh.tmpl is rendered to ls.zsh)
     dest: ~/.config/zsh
   - src: zshrc.user     # copied only if missing, never tracked
     dest: ~/.zshrc.user

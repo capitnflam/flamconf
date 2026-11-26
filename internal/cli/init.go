@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -53,7 +54,14 @@ validated before the machine config is written.`,
 			if err != nil {
 				return err
 			}
-			if err := config.Save(&config.Config{Registry: ref}); err != nil {
+			cfg, err := config.Load()
+			if errors.Is(err, config.ErrNotInitialized) {
+				cfg = &config.Config{}
+			} else if err != nil {
+				return err
+			}
+			cfg.Registry = ref // keep the installed modules and their answers
+			if err := config.Save(cfg); err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Using registry %q from %s (%d modules).\n",

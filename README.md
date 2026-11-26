@@ -4,8 +4,8 @@ A dotfile manager CLI for Linux, macOS and Windows. You keep your configs in a
 **registry** (a git repo or folder), and flamconf installs the modules you pick
 on each machine, filling in templates with that machine's details.
 
-> Status: early. `init`, `list` and `show` work. Templating, `install`,
-> `status`, `diff`, `update` and `uninstall` are next.
+> Status: early. `init`, `list`, `show` and `install` work. `status`, `diff`,
+> `update` and `uninstall` are next.
 
 ## Install
 
@@ -20,6 +20,9 @@ flamconf init https://github.com/you/dotfiles   # or a local folder
 flamconf list                                   # modules in the registry
 flamconf show zsh                               # files, variables, suggested commands
 flamconf show nvim --os windows                 # the same, as seen on another OS
+flamconf install zsh nvim                       # install modules (and what they require)
+flamconf install --dry-run                      # what reinstalling would change
+flamconf install                                # bring installed modules up to date
 ```
 
 A git registry is cloned with its submodules, so a module can live in its own
@@ -77,6 +80,61 @@ entry there.
 date) or `once` (flamconf creates the file if it is missing and then leaves it
 alone).
 
+## Installing
+
+`flamconf install <module>...` installs the named modules, after the modules
+they `require`. Run with no module named, it installs again the modules
+already on this machine, which brings them up to date with the registry.
+
+The first time a module is installed, flamconf asks for each of its
+variables (an empty answer takes the default) and saves the answers in the
+machine config, so they are asked only once. `--set module.variable=value`
+gives or changes an answer without asking, for example
+`flamconf install git --set git.email=me@example.com`.
+
+Before changing anything, flamconf checks every destination. If a file it did
+not create is in the way, nothing is installed and the files are listed. Move
+them yourself, or pass `--backup` to have flamconf rename each one to
+`<name>.flamconf-bak` first. A file that already holds exactly what flamconf
+would install is simply replaced. `--dry-run` (`-n`) shows what would change.
+
+At the end, flamconf prints the modules' suggested `commands`. It never runs
+them.
+
+## Templates
+
+Files ending in `.tmpl` are rendered with Go's
+[`text/template`](https://pkg.go.dev/text/template), and installed without
+the `.tmpl` suffix when they are inside a folder tree. A template sees:
+
+| Field | Value |
+| --- | --- |
+| `{{ .OS }}` | `linux`, `darwin` or `windows` |
+| `{{ .Arch }}` | CPU architecture, such as `amd64` or `arm64` |
+| `{{ .Hostname }}` | the machine's name |
+| `{{ .User }}` | your login name |
+| `{{ .Home }}` | your home folder |
+| `{{ .Module }}` | the module's name |
+| `{{ .Vars.name }}` | the module's variable `name` |
+| `{{ env "NAME" }}` | the environment variable `NAME` |
+
+```
+[user]
+  name = {{ .Vars.name }}
+{{- if eq .OS "windows" }}
+[core]
+  autocrlf = true
+{{- end }}
+```
+
+Using a variable the module does not declare is an error, so a typo stops the
+install instead of writing an empty value.
+
+`dest` values are templates too, so a destination can use the same fields,
+such as `'{{ env "LOCALAPPDATA" }}/nvim'`. In a `dest`, `env` fails if the
+variable is not set. A leading `~` is your home folder, and a `dest` must
+start with `~` or be an absolute path.
+
 ## How files are installed
 
 Managed files are **symlinks** by default, so editing an installed file edits the
@@ -85,7 +143,7 @@ registry, ready to commit:
 - A plain file links straight to the file in the registry.
 - A `.tmpl` file is rendered into flamconf's `rendered` folder (see below), and
   the installed file links to that rendered copy. Change the template in the
-  registry, not the rendered file, which is overwritten on the next update.
+  registry, not the rendered file, which is overwritten on the next install.
 - A folder tree is linked file by file: flamconf creates real folders at the
   destination and links each file inside them, so files an app adds there stay
   out of the registry.
@@ -96,6 +154,12 @@ file when it saves, or refuses to follow it). For those files, set
 a template) and still tracks, updates and removes it. Edits to a copy don't
 reach the registry, so make them in the registry instead. `install` is `link`
 (the default) or `copy`.
+
+flamconf remembers the managed files it installed (the state file, see
+below). On the next install it updates them, and removes the ones a module no
+longer lists. It never overwrites a copy you edited: that is reported as a
+file in the way. A dropped copy you edited stays where it is, no longer
+tracked.
 
 `once` files are always plain **copies**: they belong to you from the moment
 they are created, so editing them never touches the registry. `install: link`
@@ -109,7 +173,8 @@ or an elevated shell. Without it, `flamconf install` stops and tells you so.
 
 | What | Where | Override |
 | --- | --- | --- |
-| Machine config (`config.yaml`) | your OS config folder + `/flamconf` | `FLAMCONF_CONFIG_DIR` |
+| Machine config (`config.yaml`: registry, installed modules, variable answers) | your OS config folder + `/flamconf` | `FLAMCONF_CONFIG_DIR` |
+| Installed files (`state.yaml`) | the same folder | `FLAMCONF_CONFIG_DIR` |
 | Cloned registry | the same folder + `/registry` | `FLAMCONF_CONFIG_DIR` |
 | Rendered templates | the same folder + `/rendered` | `FLAMCONF_CONFIG_DIR` |
 
