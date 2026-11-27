@@ -1,6 +1,7 @@
 # Builds flamconf for Linux, macOS and Windows and publishes a GitHub
 # release. Run by .github/workflows/release.yml when a v* tag is pushed.
 # Check locally with: goreleaser check && goreleaser release --snapshot --clean
+# A before hook writes the shell completion scripts the archives ship.
 version: 2
 
 project_name: flamconf
@@ -8,6 +9,7 @@ project_name: flamconf
 before:
   hooks:
     - go mod tidy
+    - sh scripts/completions.sh
 
 builds:
   - id: flamconf
@@ -32,6 +34,7 @@ archives:
     files:
       - LICENSE
       - README.md
+      - completions/*
 
 checksum:
   name_template: checksums.txt

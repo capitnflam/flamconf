@@ -26,7 +26,8 @@ go install github.com/capitnflam/flamconf/cmd/flamconf@latest
 `flamconf completion <shell>` prints a completion script for `bash`, `zsh`,
 `fish` or `powershell`. It completes commands, flags, module names from your
 registry (and installed modules for `uninstall`) and `--os` platforms. See
-`flamconf completion <shell> --help` for where to load it, for example:
+`flamconf completion <shell> --help` for where to load it. The release
+archives hold the same scripts in `completions/`. To write one yourself:
 
 ```sh
 flamconf completion bash > ~/.local/share/bash-completion/completions/flamconf
