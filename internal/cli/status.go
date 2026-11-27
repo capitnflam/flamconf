@@ -27,6 +27,7 @@ replaced by you or an app, a link that points elsewhere or at nothing, or in
 the way. Nothing is changed.`,
 		Example: `  flamconf status
   flamconf status zsh`,
+		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			reports, home, err := checkModules(cmd, opts, args)
 			if err != nil {

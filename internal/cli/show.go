@@ -15,9 +15,10 @@ import (
 func newShowCmd(opts *rootOptions) *cobra.Command {
 	var goos string
 	cmd := &cobra.Command{
-		Use:   "show <module>",
-		Short: "Show a module's files, variables and suggested commands",
-		Args:  cobra.ExactArgs(1),
+		Use:               "show <module>",
+		Short:             "Show a module's files, variables and suggested commands",
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: completeModules(opts, true),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := checkOS(goos); err != nil {
 				return err

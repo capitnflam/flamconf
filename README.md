@@ -21,6 +21,23 @@ With Go installed, you can instead build it yourself:
 go install github.com/capitnflam/flamconf/cmd/flamconf@latest
 ```
 
+### Shell completions
+
+`flamconf completion <shell>` prints a completion script for `bash`, `zsh`,
+`fish` or `powershell`. It completes commands, flags, module names from your
+registry (and installed modules for `uninstall`) and `--os` platforms. See
+`flamconf completion <shell> --help` for where to load it, for example:
+
+```sh
+flamconf completion bash > ~/.local/share/bash-completion/completions/flamconf
+flamconf completion zsh > "${fpath[1]}/_flamconf"
+flamconf completion fish > ~/.config/fish/completions/flamconf.fish
+```
+
+```powershell
+flamconf completion powershell | Out-String | Invoke-Expression   # add to $PROFILE
+```
+
 ## Usage
 
 ```sh

@@ -46,6 +46,7 @@ nothing is installed; --backup moves such files aside first.`,
   flamconf install git --set git.email=me@example.com
   flamconf install --file machine.yaml
   flamconf install --dry-run`,
+		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runInstall(cmd, opts, args, sets, file, backup, dryRun)
 		},
@@ -54,6 +55,7 @@ nothing is installed; --backup moves such files aside first.`,
 	cmd.Flags().StringVarP(&file, "file", "f", "", "install the modules listed in this file, with its variable answers")
 	cmd.Flags().BoolVar(&backup, "backup", false, "move files that are in the way aside to <name>"+install.BackupSuffix)
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "show what would change without changing anything")
+	_ = cmd.MarkFlagFilename("file", "yaml", "yml")
 	return cmd
 }
 
