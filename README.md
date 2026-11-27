@@ -4,8 +4,8 @@ A dotfile manager CLI for Linux, macOS and Windows. You keep your configs in a
 **registry** (a git repo or folder), and flamconf installs the modules you pick
 on each machine, filling in templates with that machine's details.
 
-> Status: early. `init`, `list`, `show`, `install`, `status` and `diff` work.
-> `update` and `uninstall` are next.
+> Status: early. `init`, `list`, `show`, `install`, `status`, `diff` and
+> `uninstall` work. `update` is next.
 
 ## Install
 
@@ -26,6 +26,7 @@ flamconf install --dry-run                      # what reinstalling would change
 flamconf install                                # bring installed modules up to date
 flamconf status                                 # which installed files match the registry
 flamconf diff                                   # what install would change, as a diff
+flamconf uninstall nvim                         # remove a module's files
 ```
 
 A git registry is cloned with its submodules, so a module can live in its own
@@ -229,6 +230,23 @@ and a file install would remove as deleted. Files install won't overwrite
 too, under a note, so you can see what you would lose, or copy your changes
 back into the registry. Notes about modules that can't be checked go to
 standard error, so the output can be saved as a patch.
+
+## Uninstalling
+
+`flamconf uninstall <module>...` removes the files flamconf installed for the
+named modules, the rendered copies of their templates, and their saved
+variable answers. It works from what flamconf recorded installing, so a module
+can be uninstalled after it was removed from the registry.
+
+Nothing you changed is lost: a copy you edited, or a link an app replaced
+with a plain file, is left where it is and no longer tracked. Files created
+only if missing (`mode: once`, such as `~/.zshrc.user`) are yours, and
+uninstall never touches them. Folders flamconf created for a folder tree are
+left in place.
+
+A module that another installed module `requires` can only be uninstalled
+together with it, for example `flamconf uninstall zsh git`. `--dry-run`
+(`-n`) shows what would be removed.
 
 ## Where flamconf keeps its files
 
