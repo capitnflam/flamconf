@@ -45,7 +45,14 @@ func TestLoadExample(t *testing.T) {
 		t.Error("zsh command should not apply on windows")
 	}
 
+	if got := strings.Join(zsh.ToolsFor("linux"), ","); got != "zsh" {
+		t.Errorf("zsh tools on linux = %q, want zsh", got)
+	}
+
 	nvim, _ := reg.Module("nvim")
+	if got := strings.Join(nvim.ToolsFor("windows"), ","); got != "nvim" {
+		t.Errorf("nvim tools on windows = %q, want nvim", got)
+	}
 	if d, ok := nvim.Files[0].Dest.For("windows"); !ok || !strings.Contains(d, "LOCALAPPDATA") {
 		t.Errorf("nvim windows dest = %q, %v", d, ok)
 	}
@@ -114,6 +121,9 @@ files:
   - src: ../escape
     dest:
       plan9: /x
+tools:
+  - ""
+  - {beos: be}
 commands:
   - description: nothing to run
 `,
@@ -139,6 +149,8 @@ commands:
 		`unknown install "hardlink"`,
 		`src "../escape" must stay inside`,
 		`files[1].dest: unknown platform "plan9"`,
+		"tools[0]: a program name is required",
+		`tools[1]: unknown platform "beos"`,
 		"commands[0]: run is required",
 		`module name "same" already used`,
 		"empty/module.yaml: files: at least one file is required",

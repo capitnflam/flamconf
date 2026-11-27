@@ -65,6 +65,7 @@ name: zsh
 description: Zsh shell config
 platforms: [linux, darwin]     # omit for all platforms
 requires: [git]                # other modules installed first
+tools: [zsh]                   # programs the files are for; see `flamconf doctor`
 variables:
   editor:
     prompt: Default editor
@@ -84,6 +85,12 @@ commands:                      # printed for you to run; flamconf never runs the
       linux: sudo apt install zsh
       darwin: brew install zsh
 ```
+
+`tools` names the programs the module's files are for. flamconf doesn't
+install them: `flamconf doctor` reports the ones it can't find on `PATH`,
+with the module's suggested `commands` to install them. Like `dest`, each
+entry is one name, or a map keyed by platform for a program named
+differently on each (`{linux: fdfind, darwin: fd}`).
 
 `dest` and `run` take either one string for every platform, or a map keyed by
 `linux`, `darwin` and `windows`. A platform missing from the map skips that

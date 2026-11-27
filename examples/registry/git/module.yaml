@@ -1,5 +1,6 @@
 name: git
 description: Git identity and aliases
+tools: [git]
 variables:
   email:
     prompt: Git email
