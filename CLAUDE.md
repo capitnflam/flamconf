@@ -44,7 +44,12 @@ format; keep it in sync with the code.
 - `dest` and `run` take a single string or a map keyed by `linux`, `darwin`,
   `windows` (Go's `runtime.GOOS` names). A platform missing from the map skips
   that entry on that platform.
-- **Secrets are out of scope for now.** Don't add secret handling.
+- **Secrets** (decided by the user, 2026-11-27): templates call
+  `{{ secret "name" }}`, looked up in `FLAMCONF_SECRET_<NAME>`, then the
+  private `secrets.yaml` in the config folder, then an optional
+  `secrets.command` from the machine config (never from the registry, never
+  through a shell). Files rendered with a secret are written `0600`, and
+  `diff` never prints them. Secrets never go in the registry.
 
 ## Layout
 
@@ -54,6 +59,7 @@ internal/cli/        cobra commands, one file per command (+ _test.go)
 internal/config/     machine config, install state and flamconf's folders (registry clone, rendered templates)
 internal/registry/   loading and validating registry.yaml and module.yaml
 internal/render/     filling templates and dest paths with machine facts and variables
+internal/secrets/    looking up template secrets (env, secrets file, command)
 internal/install/    planning and applying installs, tracking installed files, status
 internal/diff/       unified diffs of text, for `flamconf diff`
 examples/registry/   a complete example registry, used by tests

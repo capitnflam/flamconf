@@ -81,7 +81,13 @@ type Data struct {
 	Facts
 	Module string
 	Vars   map[string]any
+	// Secrets looks up the secrets of {{ secret "name" }}. Templates can't
+	// read it directly. Nil means no secrets are available.
+	Secrets SecretFunc
 }
+
+// SecretFunc returns the value of the named secret.
+type SecretFunc func(name string) (string, error)
 
 var funcs = template.FuncMap{
 	"env": os.Getenv,
@@ -100,7 +106,28 @@ var destFuncs = template.FuncMap{
 
 // Text renders a template. name is used in error messages.
 func Text(name, text string, data Data) ([]byte, error) {
-	return execute(name, text, data, funcs)
+	out, _, err := TextWithSecrets(name, text, data)
+	return out, err
+}
+
+// TextWithSecrets renders a template like Text, and reports whether it used
+// a secret, so whatever holds the output can be kept private.
+func TextWithSecrets(name, text string, data Data) (out []byte, usedSecret bool, err error) {
+	lookup := data.Secrets
+	data.Secrets = nil // only through the secret function
+	fm := template.FuncMap{}
+	for k, v := range funcs {
+		fm[k] = v
+	}
+	fm["secret"] = func(name string) (string, error) {
+		usedSecret = true
+		if lookup == nil {
+			return "", fmt.Errorf("secret %q: no secrets are available here", name)
+		}
+		return lookup(name)
+	}
+	out, err = execute(name, text, data, fm)
+	return out, usedSecret, err
 }
 
 func execute(name, text string, data Data, fm template.FuncMap) ([]byte, error) {
@@ -120,11 +147,18 @@ func execute(name, text string, data Data, fm template.FuncMap) ([]byte, error) 
 
 // File renders the template file at path.
 func File(path string, data Data) ([]byte, error) {
+	out, _, err := FileWithSecrets(path, data)
+	return out, err
+}
+
+// FileWithSecrets renders the template file at path, and reports whether
+// it used a secret.
+func FileWithSecrets(path string, data Data) ([]byte, bool, error) {
 	text, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return Text(filepath.Base(path), string(text), data)
+	return TextWithSecrets(filepath.Base(path), string(text), data)
 }
 
 // Dest turns a destination from module.yaml into an absolute path on this
@@ -132,6 +166,7 @@ func File(path string, data Data) ([]byte, error) {
 // and converts slashes to the platform separator. Unlike in file templates,
 // env fails on a variable that is not set.
 func Dest(raw string, data Data) (string, error) {
+	data.Secrets = nil // a path is printed and saved, so it can't hold a secret
 	out, err := execute("dest", raw, data, destFuncs)
 	if err != nil {
 		return "", fmt.Errorf("dest %q: %w", raw, err)

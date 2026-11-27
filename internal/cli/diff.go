@@ -24,7 +24,7 @@ what you would lose or bring back into the registry. Nothing is changed.`,
   flamconf diff git`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
-			reports, home, err := checkModules(opts, args)
+			reports, home, err := checkModules(cmd, opts, args)
 			if err != nil {
 				return err
 			}
@@ -35,6 +35,16 @@ what you would lose or bring back into the registry. Nothing is changed.`,
 					continue
 				}
 				for _, f := range r.files {
+					if f.Secret {
+						if f.State != install.InSync && f.State != install.Kept {
+							if shown > 0 {
+								fmt.Fprintln(out)
+							}
+							shown++
+							fmt.Fprintf(out, "# %s: %s: %s (rendered with secrets, so not shown)\n", r.name, tilde(f.Dest, home), f.State)
+						}
+						continue
+					}
 					installed, wanted, err := f.Contents()
 					if err != nil {
 						fmt.Fprintf(errOut, "%s: %s: %s, can't compare: %v\n", r.name, tilde(f.Dest, home), f.State, err)

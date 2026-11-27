@@ -24,6 +24,10 @@ import (
 	"github.com/capitnflam/flamconf/internal/render"
 )
 
+// SecretPerm is the permission of files holding a rendered secret: the
+// rendered copy and any installed copy. (Windows ignores it.)
+const SecretPerm fs.FileMode = 0o600
+
 // BackupSuffix is added to the name of a file moved out of the way by
 // Options.Backup.
 const BackupSuffix = ".flamconf-bak"
@@ -94,6 +98,9 @@ type Action struct {
 	// Fallback is true for a copy installed because symlinks can't be
 	// created (Options.CopyInsteadOfLinks), where the entry asks for a link.
 	Fallback bool
+	// Secret is true when the file is rendered with a secret. Whatever
+	// holds its content is written with SecretPerm.
+	Secret bool
 
 	content []byte
 	perm    fs.FileMode
@@ -145,6 +152,7 @@ type item struct {
 	install  string
 	once     bool
 	fallback bool // a copy standing in for a link
+	secret   bool // rendered with a secret, so kept private
 	template bool
 	rendered string
 	content  []byte // rendered template, or the source for copies
@@ -271,7 +279,10 @@ func expand(m Module, opts Options) ([]item, error) {
 		var err error
 		switch {
 		case it.template:
-			it.content, err = render.File(it.src, m.Data)
+			it.content, it.secret, err = render.FileWithSecrets(it.src, m.Data)
+			if it.secret {
+				it.perm = SecretPerm
+			}
 		case it.install == registry.InstallCopy:
 			it.content, err = os.ReadFile(it.src)
 		}
@@ -291,6 +302,7 @@ func decide(it item, st *config.State, opts Options) (Action, *Conflict, error) 
 		Once:     it.once,
 		Template: it.template,
 		Fallback: it.fallback,
+		Secret:   it.secret,
 		content:  it.content,
 		perm:     it.perm,
 	}
@@ -430,7 +442,12 @@ func apply(a Action) error {
 			return err
 		}
 		if !fileHolds(a.Rendered, a.content) {
-			if err := os.WriteFile(a.Rendered, a.content, a.perm); err != nil {
+			if err := writeFile(a.Rendered, a.content, a.perm); err != nil {
+				return err
+			}
+		}
+		if a.Secret {
+			if err := os.Chmod(a.Rendered, a.perm); err != nil {
 				return err
 			}
 		}
@@ -459,7 +476,17 @@ func apply(a Action) error {
 	if a.Install == registry.InstallLink && !a.Once {
 		return os.Symlink(a.Target, a.Dest)
 	}
-	return os.WriteFile(a.Dest, a.content, a.perm)
+	return writeFile(a.Dest, a.content, a.perm)
+}
+
+// writeFile writes content to path with perm, also when path already
+// exists (os.WriteFile keeps an existing file's permission), so a file
+// holding a secret is never left readable by others.
+func writeFile(path string, content []byte, perm fs.FileMode) error {
+	if err := os.WriteFile(path, content, perm); err != nil {
+		return err
+	}
+	return os.Chmod(path, perm)
 }
 
 func record(st *config.State, a Action) {

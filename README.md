@@ -157,6 +157,7 @@ the `.tmpl` suffix when they are inside a folder tree. A template sees:
 | `{{ .Module }}` | the module's name |
 | `{{ .Vars.name }}` | the module's variable `name` |
 | `{{ env "NAME" }}` | the environment variable `NAME` |
+| `{{ secret "name" }}` | the secret `name`, from this machine (see [Secrets](#secrets)) |
 
 ```
 [user]
@@ -174,6 +175,46 @@ install instead of writing an empty value.
 such as `'{{ env "LOCALAPPDATA" }}/nvim'`. In a `dest`, `env` fails if the
 variable is not set. A leading `~` is your home folder, and a `dest` must
 start with `~` or be an absolute path.
+
+## Secrets
+
+A template can use a secret, such as an API token, with
+`{{ secret "name" }}`. Secrets never go in the registry: each machine
+provides its own, and flamconf looks for each one in this order:
+
+1. The environment variable `FLAMCONF_SECRET_<NAME>`: the name in capitals,
+   with `.` and `-` turned into `_`. `npm.token` is `FLAMCONF_SECRET_NPM_TOKEN`.
+2. `secrets.yaml` in flamconf's config folder (see below), as `name: value`
+   pairs. Only you may read it: on Linux and macOS flamconf refuses a file
+   others can read, so run `chmod 600` on it.
+
+   ```yaml
+   npm.token: npm_abc123
+   ```
+
+3. A command you set in the machine config (`config.yaml`), such as your
+   password manager's CLI. `{name}` in an argument is replaced by the
+   secret's name; with no `{name}`, the name is added at the end. Its
+   output, without the final newline, is the secret. It runs directly, not
+   through a shell, and can ask you to unlock.
+
+   ```yaml
+   secrets:
+     command: [pass, show, "dotfiles/{name}"]
+     # or: [op, read, "op://Private/{name}/credential"]
+   ```
+
+A secret found nowhere stops the install, naming where it can go. Secret
+names are letters, digits, `.`, `_` and `-`. A `dest` can't use secrets.
+
+A file rendered with a secret is written readable only by you (mode `0600`,
+which Windows ignores): the rendered copy a link points to, and any copy.
+`flamconf diff` doesn't show such files' contents, only that they differ.
+`status` and `diff` render templates like install does, so they look secrets
+up too. See [`examples/registry/npm`](examples/registry/npm).
+
+The secrets command comes only from your machine config, never from the
+registry; modules still can't make flamconf run anything.
 
 ## How files are installed
 
@@ -285,6 +326,7 @@ together with it, for example `flamconf uninstall zsh git`. `--dry-run`
 | Installed files (`state.yaml`) | the same folder | `FLAMCONF_CONFIG_DIR` |
 | Cloned registry | the same folder + `/registry` | `FLAMCONF_CONFIG_DIR` |
 | Rendered templates | the same folder + `/rendered` | `FLAMCONF_CONFIG_DIR` |
+| Secrets for templates (`secrets.yaml`, yours to write) | the same folder | `FLAMCONF_CONFIG_DIR` |
 
 ## Development
 
