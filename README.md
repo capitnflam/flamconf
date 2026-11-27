@@ -4,7 +4,7 @@ A dotfile manager CLI for Linux, macOS and Windows. You keep your configs in a
 **registry** (a git repo or folder), and flamconf installs the modules you pick
 on each machine, filling in templates with that machine's details.
 
-> Status: early. `init`, `list`, `show` and `install` work. `status`, `diff`,
+> Status: early. `init`, `list`, `show`, `install` and `status` work. `diff`,
 > `update` and `uninstall` are next.
 
 ## Install
@@ -24,6 +24,7 @@ flamconf install zsh nvim                       # install modules (and what they
 flamconf install --file machine.yaml            # install the modules and answers in a file
 flamconf install --dry-run                      # what reinstalling would change
 flamconf install                                # bring installed modules up to date
+flamconf status                                 # which installed files match the registry
 ```
 
 A git registry is cloned with its submodules, so a module can live in its own
@@ -196,6 +197,29 @@ is an error on a `once` entry.
 On Windows, creating symlinks needs
 [Developer Mode](https://learn.microsoft.com/windows/apps/get-started/enable-your-device-for-development)
 or an elevated shell. Without it, `flamconf install` stops and tells you so.
+
+## Checking installed files
+
+`flamconf status` lists each file of the installed modules (or of the modules
+you name) and how it compares with what `flamconf install` would put there.
+It changes nothing.
+
+| State | Meaning | What install does |
+| --- | --- | --- |
+| `in sync` | exactly what install would produce | nothing |
+| `missing` | not there | creates it |
+| `out of date` | a template's output or a copied file changed in the registry, or the entry now installs differently | updates it |
+| `broken` | the link is right, but its rendered copy is gone | puts it back |
+| `edited` | a copy flamconf installed was changed since | leaves it alone |
+| `replaced` | a link flamconf installed was replaced by a plain file (some apps do this when they save) | leaves it alone |
+| `retargeted` | a link flamconf installed now points somewhere else | leaves it alone |
+| `in the way` | a file flamconf did not create | leaves it alone, unless `--backup` |
+| `yours` | a `once` file that is there | leaves it alone |
+| `dropped` | a file flamconf installed that the module no longer lists | removes it, or stops tracking it if it changed |
+
+Templates are checked with the variable answers saved for this machine. A
+module with a variable that has no saved answer and no default can't be
+checked until you install it.
 
 ## Where flamconf keeps its files
 
