@@ -91,6 +91,7 @@ func checkModules(opts *rootOptions, names []string) ([]moduleReport, string, er
 		return nil, "", err
 	}
 	iopts := install.Options{GOOS: goos, RenderedDir: renderedDir}
+	setLinkFallback(&iopts)
 
 	var reports []moduleReport
 	for _, n := range names {
@@ -144,6 +145,8 @@ func printStatus(w io.Writer, reports []moduleReport, home string) {
 				switch {
 				case f.Once:
 					line += " (once; not managed)"
+				case f.Fallback:
+					line += " (copy, as symlinks can't be created)"
 				case f.Install == registry.InstallLink:
 					line += " (link)"
 				default:

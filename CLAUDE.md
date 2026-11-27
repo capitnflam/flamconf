@@ -29,9 +29,10 @@ format; keep it in sync with the code.
   badly; it is then a real copy that flamconf still tracks and updates.
   Folder trees are linked file by file inside real folders, never as one
   folder link, so files an app writes next to them don't land in the registry.
-- **Windows**: symlinks need Developer Mode (or an elevated shell). Without
-  it, `install` stops with an error saying so. There is no silent fallback to
-  copies.
+- **Windows**: symlinks need Developer Mode (or an elevated shell). Where
+  symlinks can't be created (on any OS), `install` installs copies instead
+  and warns, naming each one; never silently. A later install turns them
+  back into links once symlinks work (decided by the user, 2026-11-27).
 - A file entry can be **a single file or a whole folder tree** (`src` ending
   in `/`).
 - `mode: managed` (default): flamconf owns the file, links it, tracks it,

@@ -207,7 +207,13 @@ is an error on a `once` entry.
 
 On Windows, creating symlinks needs
 [Developer Mode](https://learn.microsoft.com/windows/apps/get-started/enable-your-device-for-development)
-or an elevated shell. Without it, `flamconf install` stops and tells you so.
+or an elevated shell. Without it (or on any system where symlinks can't be
+created), flamconf installs the files that should be links as copies
+instead, and warns you, listing each one as
+`(copy, as symlinks can't be created)`. They are tracked and updated like any
+`install: copy` file, so edits to them don't reach the registry, and one you
+edited is never overwritten. Once symlinks work, the next `flamconf install`
+turns them back into links.
 
 ## Checking installed files
 

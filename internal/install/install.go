@@ -43,6 +43,10 @@ type Options struct {
 	// Backup moves files that are in the way aside (adding BackupSuffix)
 	// instead of reporting them as conflicts.
 	Backup bool
+	// CopyInsteadOfLinks installs files that would be links as copies,
+	// because symlinks can't be created here (see CheckSymlinks). Once they
+	// can, a plain install turns those copies back into links.
+	CopyInsteadOfLinks bool
 }
 
 // Kind is what an action does to its destination.
@@ -87,6 +91,9 @@ type Action struct {
 	Template bool
 	// Rendered is where the rendered copy of a linked template is written.
 	Rendered string
+	// Fallback is true for a copy installed because symlinks can't be
+	// created (Options.CopyInsteadOfLinks), where the entry asks for a link.
+	Fallback bool
 
 	content []byte
 	perm    fs.FileMode
@@ -137,6 +144,7 @@ type item struct {
 	dest     string
 	install  string
 	once     bool
+	fallback bool // a copy standing in for a link
 	template bool
 	rendered string
 	content  []byte // rendered template, or the source for copies
@@ -211,6 +219,9 @@ func expand(m Module, opts Options) ([]item, error) {
 			install: f.EffectiveInstall(),
 			once:    f.EffectiveMode() == registry.ModeOnce,
 		}
+		if opts.CopyInsteadOfLinks && base.install == registry.InstallLink && !base.once {
+			base.install, base.fallback = registry.InstallCopy, true
+		}
 		renderedRoot := filepath.Join(opts.RenderedDir, m.Name, filepath.FromSlash(strings.TrimSuffix(f.Src, "/")))
 
 		if !info.IsDir() {
@@ -279,6 +290,7 @@ func decide(it item, st *config.State, opts Options) (Action, *Conflict, error) 
 		Install:  it.install,
 		Once:     it.once,
 		Template: it.template,
+		Fallback: it.fallback,
 		content:  it.content,
 		perm:     it.perm,
 	}
@@ -484,8 +496,8 @@ func forget(st *config.State, dest string) {
 }
 
 // CheckSymlinks makes sure symlinks can be created, by creating one in dir.
-// On Windows that needs Developer Mode or an elevated shell, and flamconf
-// does not fall back to copies.
+// On Windows that needs Developer Mode or an elevated shell. When it fails,
+// callers install copies instead (Options.CopyInsteadOfLinks) and say so.
 func CheckSymlinks(dir, goos string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -503,7 +515,7 @@ func CheckSymlinks(dir, goos string) error {
 		return nil
 	}
 	if goos == "windows" {
-		return fmt.Errorf("can't create symlinks: on Windows, turn on Developer Mode (Settings > System > For developers) or run flamconf from an elevated shell, or set `install: copy` on the files that need it (%w)", err)
+		return fmt.Errorf("can't create symlinks: on Windows, turn on Developer Mode (Settings > System > For developers) or run flamconf from an elevated shell (%w)", err)
 	}
 	return fmt.Errorf("can't create symlinks: %w", err)
 }
