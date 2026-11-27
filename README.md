@@ -9,6 +9,14 @@ on each machine, filling in templates with that machine's details.
 
 ## Install
 
+Download the archive for your system from the
+[releases page](https://github.com/capitnflam/flamconf/releases) (Linux,
+macOS and Windows, on amd64 and arm64), unpack it and put `flamconf` (or
+`flamconf.exe`) somewhere on your `PATH`. `checksums.txt` lists each
+archive's SHA-256.
+
+With Go installed, you can instead build it yourself:
+
 ```sh
 go install github.com/capitnflam/flamconf/cmd/flamconf@latest
 ```
@@ -279,4 +287,10 @@ go test ./...
 go run ./cmd/flamconf --registry examples/registry list
 ```
 
-CI runs the tests on Linux, macOS and Windows.
+CI runs the tests on Linux, macOS and Windows, and builds every release
+binary with [GoReleaser](https://goreleaser.com) to check that they build.
+
+To release, push a tag such as `v0.1.0`. The release workflow runs the tests on
+all three OSes again, then GoReleaser builds the archives and publishes them
+with a changelog on the GitHub release. Try it locally with
+`goreleaser release --snapshot --clean`.

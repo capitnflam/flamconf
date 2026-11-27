@@ -1,0 +1,57 @@
+# Builds flamconf for Linux, macOS and Windows and publishes a GitHub
+# release. Run by .github/workflows/release.yml when a v* tag is pushed.
+# Check locally with: goreleaser check && goreleaser release --snapshot --clean
+version: 2
+
+project_name: flamconf
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: flamconf
+    main: ./cmd/flamconf
+    binary: flamconf
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - id: flamconf
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^feat(\(.+\))?!?:'
+      order: 0
+    - title: Fixes
+      regexp: '^fix(\(.+\))?!?:'
+      order: 1
+    - title: Other changes
+      order: 999
+  filters:
+    exclude:
+      - '^(docs|test|ci|chore)(\(.+\))?:'
+
+release:
+  draft: false
+  prerelease: auto

@@ -72,8 +72,10 @@ go run ./cmd/flamconf --registry examples/registry list
 ```
 
 CI (`.github/workflows/ci.yml`) runs vet, tests and a build on Linux, macOS
-and Windows, plus a gofmt check on Linux. Run `gofmt -w` on files you touch
-and make sure `go vet ./...` and `go test ./...` pass before committing.
+and Windows, plus a gofmt check on Linux and a GoReleaser snapshot build of
+every release binary (`.goreleaser.yaml`). Pushing a `v*` tag runs
+`.github/workflows/release.yml`, which publishes the release. Run `gofmt -w`
+on files you touch and make sure `go vet ./...` and `go test ./...` pass before committing.
 
 ## Cross-platform rules
 
