@@ -4,8 +4,8 @@ A dotfile manager CLI for Linux, macOS and Windows. You keep your configs in a
 **registry** (a git repo or folder), and flamconf installs the modules you pick
 on each machine, filling in templates with that machine's details.
 
-> Status: early. `init`, `list`, `show`, `install`, `status`, `diff` and
-> `uninstall` work. `update` is next.
+> Status: early. `init`, `list`, `show`, `install`, `status`, `diff`,
+> `update` and `uninstall` work.
 
 ## Install
 
@@ -26,6 +26,7 @@ flamconf install --dry-run                      # what reinstalling would change
 flamconf install                                # bring installed modules up to date
 flamconf status                                 # which installed files match the registry
 flamconf diff                                   # what install would change, as a diff
+flamconf update                                 # pull the registry, show what changed, install again
 flamconf uninstall nvim                         # remove a module's files
 ```
 
@@ -230,6 +231,20 @@ and a file install would remove as deleted. Files install won't overwrite
 too, under a note, so you can see what you would lose, or copy your changes
 back into the registry. Notes about modules that can't be checked go to
 standard error, so the output can be saved as a patch.
+
+## Updating
+
+`flamconf update` pulls the latest registry, lists the commits and files it
+brought, and then installs the modules on this machine again, as
+`flamconf install` with no module named does. `--dry-run` (`-n`) fetches and
+lists the commits it would pull, without pulling them.
+
+A registry cloned by `flamconf init` is fast-forwarded to its upstream, with
+its submodules. flamconf never merges or rebases. Installed links point into
+the clone, so files you edit through them change the clone: commit and push
+those edits (or stash them) when update says the clone can't be
+fast-forwarded. A registry in a local folder is yours to update with git or
+otherwise, so update uses it as it is. `--backup` works as for install.
 
 ## Uninstalling
 
