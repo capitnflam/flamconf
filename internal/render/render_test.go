@@ -1,6 +1,7 @@
 package render
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,5 +116,48 @@ func TestMachineFacts(t *testing.T) {
 func TestIsTemplate(t *testing.T) {
 	if !IsTemplate("zshrc.tmpl") || IsTemplate("zshrc") || IsTemplate("tmpl") {
 		t.Error("IsTemplate is wrong")
+	}
+}
+
+func TestSecrets(t *testing.T) {
+	data := testData("/home/flam")
+	data.Secrets = func(name string) (string, error) {
+		if name == "token" {
+			return "s3cret", nil
+		}
+		return "", errors.New("no secret " + name)
+	}
+	for _, tc := range []struct {
+		name, text, want, wantErr string
+		used                      bool
+	}{
+		{name: "used", text: `token={{ secret "token" }}`, want: "token=s3cret", used: true},
+		{name: "not used", text: "{{ .OS }}", want: "linux"},
+		{name: "unknown", text: `{{ secret "nope" }}`, wantErr: "no secret nope"},
+		{name: "hidden from templates", text: `{{ if .Secrets }}visible{{ else }}hidden{{ end }}`, want: "hidden"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, used, err := TextWithSecrets("t", tc.text, data)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want || used != tc.used {
+				t.Errorf("got %q, used %v; want %q, %v", got, used, tc.want, tc.used)
+			}
+		})
+	}
+
+	if _, err := Text("t", `{{ secret "token" }}`, testData("/home/flam")); err == nil ||
+		!strings.Contains(err.Error(), "no secrets are available") {
+		t.Errorf("without a source: error = %v", err)
+	}
+	if _, err := Dest(`~/{{ secret "token" }}`, data); err == nil {
+		t.Error("a dest must not use secrets")
 	}
 }

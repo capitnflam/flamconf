@@ -56,6 +56,9 @@ type FileStatus struct {
 	// Fallback is true for a file installed as a copy only because symlinks
 	// can't be created (Options.CopyInsteadOfLinks).
 	Fallback bool
+	// Secret is true when the file is rendered with a secret, so its
+	// content should not be shown.
+	Secret bool
 	// Template is true when the file is rendered from a template.
 	Template bool
 	// Target is what the link should point to, for a linked file.
@@ -153,7 +156,7 @@ func Status(mods []Module, st *config.State, opts Options) ([]FileStatus, error)
 // check works out the state of one file. It mirrors decide.
 func check(it item, st *config.State) (FileStatus, error) {
 	s := FileStatus{Module: it.module, Dest: it.dest, Install: it.install, Once: it.once, Template: it.template,
-		Fallback: it.fallback, src: it.src, content: it.content}
+		Fallback: it.fallback, Secret: it.secret, src: it.src, content: it.content}
 	if it.install == registry.InstallLink && !it.once {
 		s.Target = it.src
 		if it.template {

@@ -25,7 +25,25 @@ type Config struct {
 	Registry RegistryRef `yaml:"registry,omitempty"`
 	// Modules are the modules installed on this machine, by name.
 	Modules map[string]ModuleConfig `yaml:"modules,omitempty"`
+	// Secrets says where this machine's secrets come from, besides the
+	// secrets file and environment variables.
+	Secrets SecretsConfig `yaml:"secrets,omitempty"`
 }
+
+// SecretsConfig configures how {{ secret "name" }} is looked up on this
+// machine.
+type SecretsConfig struct {
+	// Command, if set, is run for a secret found neither in the environment
+	// nor in the secrets file: the program and its arguments, with {name}
+	// replaced by the secret's name (or the name added at the end if no
+	// argument has {name}). Its output is the secret. It is never run
+	// through a shell.
+	Command []string `yaml:"command,omitempty"`
+}
+
+// SecretsFileName is the file, inside the config folder, holding secrets
+// for templates as name: value pairs. Only its owner should read it.
+const SecretsFileName = "secrets.yaml"
 
 // ModuleConfig is this machine's settings for one installed module.
 type ModuleConfig struct {

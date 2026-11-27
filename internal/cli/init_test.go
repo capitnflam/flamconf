@@ -19,7 +19,7 @@ func TestInitWithLocalFolderThenList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, `Using registry "example"`) || !strings.Contains(out, "3 modules") {
+	if !strings.Contains(out, `Using registry "example"`) || !strings.Contains(out, "4 modules") {
 		t.Errorf("init output:\n%s", out)
 	}
 	cfg, err := config.Load()
@@ -155,7 +155,7 @@ func TestInitClonesSubmodules(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out, "4 modules") || strings.Contains(out, "warning") {
+	if !strings.Contains(out, "5 modules") || strings.Contains(out, "warning") {
 		t.Errorf("init output:\n%s", out)
 	}
 	out, err = run(t, "show", "tmux")

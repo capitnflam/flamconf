@@ -1,0 +1,5 @@
+name: npm
+description: npm settings, with the registry token kept out of the registry
+files:
+  - src: npmrc.tmpl     # uses {{ secret "npm.token" }}; written private (0600)
+    dest: ~/.npmrc

@@ -18,7 +18,7 @@ func TestLoadExample(t *testing.T) {
 	if reg.Name != "example" {
 		t.Errorf("Name = %q, want example", reg.Name)
 	}
-	if got, want := strings.Join(reg.ModuleNames(), ","), "git,nvim,zsh"; got != want {
+	if got, want := strings.Join(reg.ModuleNames(), ","), "git,npm,nvim,zsh"; got != want {
 		t.Errorf("ModuleNames = %s, want %s", got, want)
 	}
 
@@ -69,7 +69,7 @@ func TestModuleNotFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = reg.Module("emacs")
-	if err == nil || !strings.Contains(err.Error(), "git, nvim, zsh") {
+	if err == nil || !strings.Contains(err.Error(), "git, npm, nvim, zsh") {
 		t.Errorf("error = %v, want it to list available modules", err)
 	}
 }

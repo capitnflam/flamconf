@@ -124,6 +124,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	}
 
 	ask := prompter(cmd.InOrStdin(), out)
+	lookup := secretLookup(cfg, cmd.InOrStdin(), errOut)
 	var inputs []install.Module
 	newCfg := map[string]config.ModuleConfig{}
 	for _, m := range mods {
@@ -134,7 +135,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		newCfg[m.Name] = config.ModuleConfig{Vars: vars}
 		inputs = append(inputs, install.Module{
 			Module: m,
-			Data:   render.Data{Facts: facts, Module: m.Name, Vars: vars},
+			Data:   render.Data{Facts: facts, Module: m.Name, Vars: vars, Secrets: lookup},
 		})
 	}
 
