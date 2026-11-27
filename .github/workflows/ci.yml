@@ -26,3 +26,20 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build -o flamconf-bin ./cmd/flamconf
+
+  # Builds every release binary, so a broken .goreleaser.yaml or a build
+  # that fails for one OS shows up before a tag is pushed.
+  release-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --snapshot --clean --skip=publish
