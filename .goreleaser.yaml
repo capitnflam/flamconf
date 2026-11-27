@@ -58,3 +58,49 @@ changelog:
 release:
   draft: false
   prerelease: auto
+
+# Homebrew (macOS and Linux) and Scoop (Windows) packages, pushed to the tap
+# and bucket repos with a token that can write to them. Without the
+# TAP_GITHUB_TOKEN secret the release still publishes, without packages.
+homebrew_casks:
+  - name: flamconf
+    ids: [flamconf]
+    repository:
+      owner: capitnflam
+      name: homebrew-tap
+      token: '{{ index .Env "TAP_GITHUB_TOKEN" }}'
+    skip_upload: '{{ if not (index .Env "TAP_GITHUB_TOKEN") }}true{{ end }}'
+    commit_author:
+      name: flamconf-release
+      email: noreply@github.com
+    commit_msg_template: "flamconf {{ .Tag }}"
+    homepage: https://github.com/capitnflam/flamconf
+    description: Dotfile manager for Linux, macOS and Windows, with templates and a registry
+    license: MIT
+    completions:
+      bash: completions/flamconf.bash
+      zsh: completions/flamconf.zsh
+      fish: completions/flamconf.fish
+    # The binary isn't notarized: clear the quarantine flag so macOS runs it.
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/flamconf"]
+          end
+
+scoops:
+  - name: flamconf
+    ids: [flamconf]
+    repository:
+      owner: capitnflam
+      name: scoop-bucket
+      token: '{{ index .Env "TAP_GITHUB_TOKEN" }}'
+    skip_upload: '{{ if not (index .Env "TAP_GITHUB_TOKEN") }}true{{ end }}'
+    commit_author:
+      name: flamconf-release
+      email: noreply@github.com
+    commit_msg_template: "flamconf {{ .Tag }}"
+    homepage: https://github.com/capitnflam/flamconf
+    description: Dotfile manager for Linux, macOS and Windows, with templates and a registry
+    license: MIT
