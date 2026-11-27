@@ -139,6 +139,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	}
 
 	iopts := install.Options{GOOS: goos, RenderedDir: renderedDir, Backup: backup}
+	linkErr := setLinkFallback(&iopts)
 	plan, err := install.Build(inputs, st, iopts)
 	if err != nil {
 		return err
@@ -155,6 +156,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	if dryRun {
 		fmt.Fprintln(out, "Dry run: nothing is changed.")
 		printPlan(out, plan, facts.Home, false)
+		warnFallback(errOut, plan, linkErr, false)
 		return nil
 	}
 
@@ -175,6 +177,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		return err
 	}
 	printPlan(out, plan, facts.Home, true)
+	warnFallback(errOut, plan, linkErr, true)
 
 	var lines []string
 	for _, m := range mods {
@@ -273,6 +276,8 @@ func printPlan(w io.Writer, plan *install.Plan, home string, done bool) {
 			line += " (no longer in the module)"
 		case a.Once:
 			line += " (copy; yours from now on)"
+		case a.Fallback:
+			line += " (copy, as symlinks can't be created)"
 		case a.Install == registry.InstallLink:
 			line += " -> " + tilde(a.Target, home)
 		default:
