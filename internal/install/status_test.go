@@ -187,3 +187,46 @@ func TestStatusNotInstalledFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusContents(t *testing.T) {
+	e := newEnv(t, demoModule)
+	e.install("demo")
+	writeFiles(t, e.home, map[string]string{".copied.conf": "mine\n"})
+	os.Remove(e.path(".config/demo/tree/a.conf"))
+	e.vars = map[string]any{"editor": "vim"}
+	dropped := strings.Replace(demoModule, "  - src: plain.conf\n    dest: ~/.config/demo/plain.conf\n", "", 1)
+	writeFiles(t, e.reg, map[string]string{"demo/module.yaml": dropped})
+
+	got := e.status("demo")
+	for _, tc := range []struct {
+		file            string
+		installed, want string // "<nil>" for a side that doesn't exist
+	}{
+		{".copied.conf", "mine\n", "copied\n"},
+		{".config/demo/tree/a.conf", "<nil>", "a\n"},
+		{".demorc", "EDITOR=nvim on linux\n", "EDITOR=vim on linux\n"},
+		{".config/demo/plain.conf", "plain\n", "<nil>"},
+		{".demo.user", "# yours\n", "# yours\n"},
+		{".config/demo/tree/sub/b", "b for flam\n", "b for flam\n"},
+	} {
+		s, ok := got[e.path(tc.file)]
+		if !ok {
+			t.Errorf("%s not reported", tc.file)
+			continue
+		}
+		installed, want, err := s.Contents()
+		if err != nil {
+			t.Errorf("%s: %v", tc.file, err)
+			continue
+		}
+		show := func(b []byte) string {
+			if b == nil {
+				return "<nil>"
+			}
+			return string(b)
+		}
+		if show(installed) != tc.installed || show(want) != tc.want {
+			t.Errorf("%s: contents %q -> %q, want %q -> %q", tc.file, show(installed), show(want), tc.installed, tc.want)
+		}
+	}
+}

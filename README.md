@@ -4,7 +4,7 @@ A dotfile manager CLI for Linux, macOS and Windows. You keep your configs in a
 **registry** (a git repo or folder), and flamconf installs the modules you pick
 on each machine, filling in templates with that machine's details.
 
-> Status: early. `init`, `list`, `show`, `install` and `status` work. `diff`,
+> Status: early. `init`, `list`, `show`, `install`, `status` and `diff` work.
 > `update` and `uninstall` are next.
 
 ## Install
@@ -25,6 +25,7 @@ flamconf install --file machine.yaml            # install the modules and answer
 flamconf install --dry-run                      # what reinstalling would change
 flamconf install                                # bring installed modules up to date
 flamconf status                                 # which installed files match the registry
+flamconf diff                                   # what install would change, as a diff
 ```
 
 A git registry is cloned with its submodules, so a module can live in its own
@@ -220,6 +221,14 @@ It changes nothing.
 Templates are checked with the variable answers saved for this machine. A
 module with a variable that has no saved answer and no default can't be
 checked until you install it.
+
+`flamconf diff` shows the same files as unified diffs, from what is installed
+now to what `flamconf install` would put there. A missing file shows as new,
+and a file install would remove as deleted. Files install won't overwrite
+(edited copies, replaced or retargeted links, files in the way) are shown
+too, under a note, so you can see what you would lose, or copy your changes
+back into the registry. Notes about modules that can't be checked go to
+standard error, so the output can be saved as a patch.
 
 ## Where flamconf keeps its files
 
