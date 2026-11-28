@@ -12,13 +12,14 @@ on each machine, filling in templates with that machine's details.
 On macOS or Linux, with [Homebrew](https://brew.sh):
 
 ```sh
-brew install --cask capitnflam/tap/flamconf
+brew tap capitnflam/flamconf https://github.com/capitnflam/flamconf
+brew install --cask flamconf
 ```
 
 On Windows, with [Scoop](https://scoop.sh):
 
 ```powershell
-scoop bucket add flamconf https://github.com/capitnflam/scoop-bucket
+scoop bucket add flamconf https://github.com/capitnflam/flamconf
 scoop install flamconf/flamconf
 ```
 

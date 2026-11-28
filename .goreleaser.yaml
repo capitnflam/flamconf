@@ -59,21 +59,22 @@ release:
   draft: false
   prerelease: auto
 
-# Homebrew (macOS and Linux) and Scoop (Windows) packages, pushed to the tap
-# and bucket repos with a token that can write to them. Without the
-# TAP_GITHUB_TOKEN secret the release still publishes, without packages.
+# Homebrew (macOS and Linux) and Scoop (Windows) packages, committed to main
+# of this repo: Casks/ makes it a Homebrew tap and bucket/ a Scoop bucket.
+# Prereleases don't update them.
 homebrew_casks:
   - name: flamconf
     ids: [flamconf]
     repository:
       owner: capitnflam
-      name: homebrew-tap
-      token: '{{ index .Env "TAP_GITHUB_TOKEN" }}'
-    skip_upload: '{{ if not (index .Env "TAP_GITHUB_TOKEN") }}true{{ end }}'
+      name: flamconf
+      branch: main
+    directory: Casks
+    skip_upload: auto
     commit_author:
       name: flamconf-release
       email: noreply@github.com
-    commit_msg_template: "flamconf {{ .Tag }}"
+    commit_msg_template: "chore: update packages for {{ .Tag }}"
     homepage: https://github.com/capitnflam/flamconf
     description: Dotfile manager for Linux, macOS and Windows, with templates and a registry
     license: MIT
@@ -94,13 +95,14 @@ scoops:
     ids: [flamconf]
     repository:
       owner: capitnflam
-      name: scoop-bucket
-      token: '{{ index .Env "TAP_GITHUB_TOKEN" }}'
-    skip_upload: '{{ if not (index .Env "TAP_GITHUB_TOKEN") }}true{{ end }}'
+      name: flamconf
+      branch: main
+    directory: bucket
+    skip_upload: auto
     commit_author:
       name: flamconf-release
       email: noreply@github.com
-    commit_msg_template: "flamconf {{ .Tag }}"
+    commit_msg_template: "chore: update packages for {{ .Tag }}"
     homepage: https://github.com/capitnflam/flamconf
     description: Dotfile manager for Linux, macOS and Windows, with templates and a registry
     license: MIT
