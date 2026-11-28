@@ -211,7 +211,7 @@ Each answer is a single value, not a list or a map. A module or variable the
 registry doesn't have, an unknown field, or a variable listed with no value
 is an error, so a typo can't slip through. Keep secrets out of it: they
 belong in [secrets](registry.md#secrets). See
-[`examples/machine.yaml`](../examples/machine.yaml).
+[`examples/machine.yaml`](https://github.com/capitnflam/flamconf/blob/main/examples/machine.yaml).
 
 #### Profiles
 

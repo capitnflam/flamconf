@@ -1,0 +1,58 @@
+# The documentation site, built from docs/ with MkDocs and Material for
+# MkDocs, and published to GitHub Pages by .github/workflows/docs.yml.
+# Preview it locally:
+#
+#   pip install -r requirements-docs.txt
+#   mkdocs serve
+site_name: flamconf
+site_description: A dotfile manager for Linux, macOS and Windows.
+site_url: https://capitnflam.github.io/flamconf/
+repo_url: https://github.com/capitnflam/flamconf
+repo_name: capitnflam/flamconf
+edit_uri: edit/main/docs/
+
+# Every page in docs/ must be listed here: a page left out fails the build.
+nav:
+  - Home: index.md
+  - Installing flamconf: install.md
+  - Quickstart: quickstart.md
+  - Registry reference: registry.md
+  - Commands: commands.md
+  - How files are installed: files.md
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.footer
+    - navigation.instant
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+# With `mkdocs build --strict`, any of these fails the build.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

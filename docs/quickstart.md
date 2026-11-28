@@ -186,4 +186,4 @@ machine can combine several.
 - [Commands](commands.md): what each command does, and its flags.
 - [How files are installed](files.md): links, copies, Windows, and where
   flamconf keeps its files.
-- [`examples/registry`](../examples/registry): a registry using every feature.
+- [`examples/registry`](https://github.com/capitnflam/flamconf/tree/main/examples/registry): a registry using every feature.

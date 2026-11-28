@@ -13,7 +13,10 @@ with a `registry.yaml` and one folder per module, each described by a
 `module.yaml`. flamconf installs the modules the user picks, filling in
 templates with that machine's details. User docs live in `docs/` (install,
 quickstart, registry reference, commands, how files are installed), with a
-short overview in the README; keep them in sync with the code.
+short overview in the README; keep them in sync with the code. `docs/` is
+published as a site (`mkdocs.yml`, `.github/workflows/docs.yml`): list each
+new page in the `nav` of `mkdocs.yml`, and link files outside `docs/` by
+their GitHub URL, since relative links out of `docs/` break on the site.
 
 ## Design decisions (settled, don't revisit without asking)
 
@@ -87,7 +90,9 @@ scripts/sandbox.sh    # try it by hand in a throwaway Docker container
 
 CI (`.github/workflows/ci.yml`) runs vet, tests and a build on Linux, macOS
 and Windows, plus a gofmt check on Linux and a GoReleaser snapshot build of
-every release binary (`.goreleaser.yaml`). Pushing a `v*` tag runs
+every release binary (`.goreleaser.yaml`). `.github/workflows/docs.yml` builds
+the docs site strictly (broken links fail) and deploys it to GitHub Pages
+from main. Pushing a `v*` tag runs
 `.github/workflows/release.yml`, which publishes the release. Run `gofmt -w`
 on files you touch and make sure `go vet ./...` and `go test ./...` pass before committing.
 

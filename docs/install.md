@@ -58,7 +58,7 @@ On macOS, a downloaded binary is quarantined. If macOS won't open it, run
 
 ## With Go
 
-With Go installed (the version in [`go.mod`](../go.mod) or newer):
+With Go installed (the version in [`go.mod`](https://github.com/capitnflam/flamconf/blob/main/go.mod) or newer):
 
 ```sh
 go install github.com/capitnflam/flamconf/cmd/flamconf@latest
