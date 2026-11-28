@@ -116,6 +116,8 @@ func Load(root string) (*Registry, error) {
 		}
 	}
 
+	problems = append(problems, reg.requireLoops()...)
+
 	if len(problems) > 0 {
 		sort.Strings(problems)
 		return nil, &ValidationError{Root: abs, Problems: problems}
@@ -147,6 +149,65 @@ func readYAML(path string, out any) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
+}
+
+// requireLoops reports each loop of modules that require each other once,
+// starting from its alphabetically first module. A module requiring itself
+// and unknown modules are reported elsewhere.
+func (r *Registry) requireLoops() []string {
+	const (
+		visiting = 1
+		done     = 2
+	)
+	state := map[string]int{}
+	seen := map[string]bool{}
+	var problems []string
+	var stack []string
+	var visit func(name string)
+	visit = func(name string) {
+		state[name] = visiting
+		stack = append(stack, name)
+		for _, dep := range r.Modules[name].Requires {
+			if dep == name || r.Modules[dep] == nil {
+				continue
+			}
+			switch state[dep] {
+			case visiting:
+				for i, n := range stack {
+					if n == dep {
+						loop := rotateToMin(stack[i:])
+						key := strings.Join(loop, " -> ")
+						if !seen[key] {
+							seen[key] = true
+							problems = append(problems, "modules require each other in a loop: "+key+" -> "+loop[0])
+						}
+						break
+					}
+				}
+			case 0:
+				visit(dep)
+			}
+		}
+		stack = stack[:len(stack)-1]
+		state[name] = done
+	}
+	for _, name := range r.ModuleNames() {
+		if state[name] == 0 {
+			visit(name)
+		}
+	}
+	return problems
+}
+
+// rotateToMin returns loop rotated to start at its smallest name.
+func rotateToMin(loop []string) []string {
+	first := 0
+	for i, n := range loop {
+		if n < loop[first] {
+			first = i
+		}
+	}
+	return append(append([]string{}, loop[first:]...), loop[:first]...)
 }
 
 // InstallOrder returns the named modules and every module they require,
