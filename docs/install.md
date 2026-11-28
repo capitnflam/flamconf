@@ -5,10 +5,6 @@ and Windows on amd64 and arm64. `git` must be on your `PATH` to use a git
 registry (`flamconf init <url>` and `flamconf update` run it); a registry in
 a local folder needs nothing else.
 
-> No release has been tagged yet. Until the first one, the Homebrew tap, the
-> Scoop bucket and the release downloads below are empty: build from source
-> with `go install` instead. The first `v*` tag publishes all three.
-
 ## Homebrew (macOS and Linux)
 
 The flamconf repo is its own Homebrew tap. Each release commits a cask to its
@@ -69,8 +65,8 @@ go install github.com/capitnflam/flamconf/cmd/flamconf@latest
 ```
 
 This puts `flamconf` in `$(go env GOPATH)/bin` (usually `~/go/bin`), which
-must be on your `PATH`. `@latest` is the newest tag once there is one, and
-the latest commit on `main` until then; `@main` always builds `main`.
+must be on your `PATH`. `@latest` is the newest release; `@main` builds
+the latest commit on `main`.
 `flamconf --version` prints `dev` for a build made this way.
 
 ## Check it works
