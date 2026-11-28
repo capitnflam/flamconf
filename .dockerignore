@@ -1,0 +1,6 @@
+.git
+dist
+completions
+flamconf
+flamconf.exe
+flamconf-bin*
