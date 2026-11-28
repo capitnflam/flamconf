@@ -210,3 +210,56 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 		}
 	}
 }
+
+func TestInitNewScaffoldsRegistryReadyToInstall(t *testing.T) {
+	home := isolateHome(t)
+	dir := filepath.Join(t.TempDir(), "dotfiles")
+	out, err := run(t, "init", "--new", dir)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{
+		"Created a new registry in " + dir + " with an example module, git.",
+		`Using registry "dotfiles"`,
+		"1 modules",
+		"flamconf install git",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Registry.Git || cfg.Registry.Path != dir {
+		t.Errorf("config = %+v, want local registry %s", cfg.Registry, dir)
+	}
+
+	// The example module installs as is, using the saved registry.
+	if out, err := run(t, "install", "git", "--set", "git.email=me@example.com", "--set", "git.name=Me"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	b, err := os.ReadFile(filepath.Join(home, ".gitconfig"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "email = me@example.com") || !strings.Contains(string(b), "name = Me") {
+		t.Errorf(".gitconfig:\n%s", b)
+	}
+}
+
+func TestInitNewRefusesNonEmptyFolder(t *testing.T) {
+	isolate(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"notes.txt": "mine"})
+	if _, err := run(t, "init", "--new", dir); err == nil || !strings.Contains(err.Error(), "not empty") {
+		t.Errorf("error = %v, want a not-empty error", err)
+	}
+	if _, err := config.Load(); err != config.ErrNotInitialized {
+		t.Errorf("config should not be written; Load error = %v", err)
+	}
+	if _, err := run(t, "init", "--new", "--force", filepath.Join(dir, "x")); err == nil {
+		t.Error("--new with --force should be refused")
+	}
+}

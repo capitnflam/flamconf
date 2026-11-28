@@ -49,6 +49,8 @@ func TestCompletion(t *testing.T) {
 		{"nothing installed", []string{"uninstall", ""}, nil},
 		{"no backups", []string{"restore", ""}, nil},
 		{"os flag", []string{"list", "--os", ""}, []string{"linux", "darwin", "windows"}},
+		{"profile flag", []string{"install", "--file", exampleInstallFile, "--profile", ""}, []string{"work"}},
+		{"profile flag without file", []string{"install", "--profile", ""}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

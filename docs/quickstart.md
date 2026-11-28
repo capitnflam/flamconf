@@ -6,6 +6,11 @@ changing it. It takes about five minutes. You need flamconf
 
 ## 1. Make a registry
 
+> **In a hurry?** `flamconf init --new ~/dotfiles` creates the registry below
+> (with a `name` variable too) and points flamconf at it, so you can skip to
+> [step 3](#3-install-it). Push it to a git repo, as at the end of this step,
+> when you want it on other machines.
+
 A registry is a folder with a `registry.yaml` and one sub-folder per module.
 Start one for your git config:
 
@@ -163,7 +168,8 @@ flamconf install git
 
 To install the same modules and answers everywhere, write them in an
 [install file](commands.md#install-files) and run
-`flamconf install --file machine.yaml`.
+`flamconf install --file machine.yaml`. Its [profiles](commands.md#profiles)
+let one file give work, home and server machines different modules.
 
 ## Next
 
