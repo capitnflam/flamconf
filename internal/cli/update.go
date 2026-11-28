@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 
 	"github.com/spf13/cobra"
 
@@ -22,7 +24,8 @@ the modules on this machine again so they match it.
 A git registry cloned by ` + "`flamconf init`" + ` is fast-forwarded to its upstream, with
 its submodules. flamconf never merges: if the clone has commits or edits of
 its own that the update would overwrite, nothing is pulled and you are told
-what to do. A registry in a local folder is yours to update, so it is used as
+what to do. If the clone's folder was deleted, it is cloned again from the
+URL (and branch) given to ` + "`flamconf init`" + `. A registry in a local folder is yours to update, so it is used as
 it is.
 
 Installing works as for ` + "`flamconf install`" + `: a new variable is asked, and a
@@ -53,11 +56,26 @@ func runUpdate(cmd *cobra.Command, opts *rootOptions, backup, dryRun bool) error
 		return config.ErrNotInitialized
 	}
 
+	missing := false
+	if opts.registryPath == "" && cfg.Registry.Git {
+		_, err := os.Stat(cfg.Registry.Path)
+		missing = errors.Is(err, fs.ErrNotExist)
+	}
+
 	switch {
 	case opts.registryPath != "":
 		fmt.Fprintf(out, "Using the registry in %s as it is (--registry folders are not pulled).\n", opts.registryPath)
 	case !cfg.Registry.Git:
 		fmt.Fprintf(out, "The registry in %s is a local folder; flamconf does not pull it.\n", cfg.Registry.Path)
+	case missing && dryRun:
+		fmt.Fprintln(out, "Dry run: nothing is changed.")
+		fmt.Fprintf(out, "The registry clone at %s is missing; update would clone %s again.\n", cfg.Registry.Path, cfg.Registry.Source)
+		return nil
+	case missing:
+		if err := registry.Clone(cfg.Registry.Source, cfg.Registry.Branch, cfg.Registry.Path, cmd.ErrOrStderr()); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "The registry clone at %s was missing, so it was cloned again from %s.\n", cfg.Registry.Path, cfg.Registry.Source)
 	case dryRun:
 		c, err := registry.Incoming(cfg.Registry.Path)
 		if err != nil {

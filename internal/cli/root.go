@@ -2,7 +2,10 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"runtime"
 	"strings"
 
@@ -59,6 +62,11 @@ func (o *rootOptions) loadRegistry() (*registry.Registry, error) {
 	if cfg.Registry.Path == "" {
 		// The config was written by an install run with --registry.
 		return nil, config.ErrNotInitialized
+	}
+	if cfg.Registry.Git {
+		if _, err := os.Stat(cfg.Registry.Path); errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("the registry clone at %s is missing; run `flamconf update` to clone it again", cfg.Registry.Path)
+		}
 	}
 	return registry.Load(cfg.Registry.Path)
 }

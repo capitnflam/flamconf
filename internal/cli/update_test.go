@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/capitnflam/flamconf/internal/config"
 )
 
 func TestUpdate(t *testing.T) {
@@ -86,5 +88,57 @@ func TestUpdateNotInitialized(t *testing.T) {
 	isolate(t)
 	if _, err := run(t, "update"); err == nil {
 		t.Error("expected an error before init")
+	}
+}
+
+func TestUpdateClonesMissingRegistryAgain(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	home := isolateHome(t)
+	upstream := t.TempDir()
+	if err := os.CopyFS(upstream, os.DirFS(exampleRegistry)); err != nil {
+		t.Fatal(err)
+	}
+	gitCommitAll(t, upstream)
+	git(t, upstream, "checkout", "-q", "-b", "work")
+	writeFiles(t, upstream, map[string]string{"nvim/nvim/lua/work.lua": "-- work\n"})
+	gitCommitAll(t, upstream)
+	if out, err := run(t, "init", fileURL(upstream), "--branch", "work"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := run(t, "install", "nvim"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	clone, err := config.RegistryCloneDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(clone); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(t, "list"); err == nil || !strings.Contains(err.Error(), "flamconf update") {
+		t.Errorf("list with the clone missing: error = %v", err)
+	}
+
+	out, err := run(t, "update", "--dry-run")
+	if err != nil || !strings.Contains(out, "would clone") {
+		t.Errorf("dry run: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(clone); err == nil {
+		t.Error("dry run must not clone")
+	}
+
+	out, err = run(t, "update")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "cloned again") {
+		t.Errorf("update output:\n%s", out)
+	}
+	// Cloned on the branch init was given.
+	if _, err := os.Stat(filepath.Join(nvimDir(home), "lua", "work.lua")); err != nil {
+		t.Errorf("work.lua should be installed from the work branch: %v", err)
 	}
 }

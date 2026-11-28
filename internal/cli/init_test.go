@@ -75,11 +75,34 @@ func TestInitClonesGitRegistry(t *testing.T) {
 	if want, _ := config.RegistryCloneDir(); cfg.Registry.Path != want {
 		t.Errorf("clone path = %s, want %s", cfg.Registry.Path, want)
 	}
-	if _, err := run(t, "init", url); err == nil || !strings.Contains(err.Error(), "--force") {
-		t.Errorf("second init without --force: error = %v", err)
+	out, err := run(t, "init", url)
+	if err != nil || !strings.Contains(out, "already cloned") {
+		t.Errorf("second init with the same URL should reuse the clone: %v\n%s", err, out)
+	}
+	other := t.TempDir()
+	if err := os.CopyFS(other, os.DirFS(exampleRegistry)); err != nil {
+		t.Fatal(err)
+	}
+	gitCommitAll(t, other)
+	if _, err := run(t, "init", fileURL(other)); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Errorf("init with another URL without --force: error = %v", err)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Source != url {
+		t.Errorf("refused init must keep the config, source = %s", cfg.Registry.Source)
 	}
 	if _, err := run(t, "init", "--force", url); err != nil {
 		t.Errorf("init --force: %v", err)
+	}
+
+	// A replacement that can't be cloned keeps the clone and the config.
+	if _, err := run(t, "init", "--force", fileURL(filepath.Join(t.TempDir(), "missing"))); err == nil {
+		t.Fatal("expected an error cloning a repo that doesn't exist")
+	}
+	if _, err := os.Stat(filepath.Join(cfg.Registry.Path, "registry.yaml")); err != nil {
+		t.Errorf("failed init --force must keep the old clone: %v", err)
+	}
+	if out, err := run(t, "list"); err != nil || !strings.Contains(out, "nvim") {
+		t.Errorf("list after failed init --force: %v\n%s", err, out)
 	}
 }
 
@@ -211,6 +234,58 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 	}
 }
 
+func TestInitBranch(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	isolate(t)
+	repo := t.TempDir()
+	if err := os.CopyFS(repo, os.DirFS(exampleRegistry)); err != nil {
+		t.Fatal(err)
+	}
+	gitCommitAll(t, repo)
+	git(t, repo, "checkout", "-q", "-b", "work")
+	writeFiles(t, repo, map[string]string{"tmux/module.yaml": "name: tmux\nfiles: [{src: tmux.conf, dest: ~/.tmux.conf}]\n", "tmux/tmux.conf": "\n"})
+	gitCommitAll(t, repo)
+	git(t, repo, "checkout", "-q", "-")
+	url := fileURL(repo)
+
+	out, err := run(t, "init", url, "--branch", "work")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "5 modules") {
+		t.Errorf("init --branch should use the branch's modules:\n%s", out)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Branch != "work" {
+		t.Errorf("branch = %q, want work", cfg.Registry.Branch)
+	}
+
+	// Init again without --branch keeps following it.
+	if out, err := run(t, "init", url); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Branch != "work" {
+		t.Errorf("after init without --branch, branch = %q, want work", cfg.Registry.Branch)
+	}
+
+	// Another branch needs --force.
+	git(t, repo, "branch", "other")
+	if _, err := run(t, "init", url, "--branch", "other"); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Errorf("init with another branch: error = %v", err)
+	}
+	if out, err := run(t, "init", url, "--branch", "other", "--force"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Branch != "other" {
+		t.Errorf("branch = %q, want other", cfg.Registry.Branch)
+	}
+
+	if _, err := run(t, "init", exampleRegistry, "--branch", "work"); err == nil {
+		t.Error("--branch with a local folder should fail")
+	}
+}
+
 func TestInitNewScaffoldsRegistryReadyToInstall(t *testing.T) {
 	home := isolateHome(t)
 	dir := filepath.Join(t.TempDir(), "dotfiles")
@@ -261,5 +336,8 @@ func TestInitNewRefusesNonEmptyFolder(t *testing.T) {
 	}
 	if _, err := run(t, "init", "--new", "--force", filepath.Join(dir, "x")); err == nil {
 		t.Error("--new with --force should be refused")
+	}
+	if _, err := run(t, "init", "--new", "--branch", "work", filepath.Join(dir, "y")); err == nil {
+		t.Error("--new with --branch should be refused")
 	}
 }

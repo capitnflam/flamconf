@@ -59,6 +59,8 @@ type RegistryRef struct {
 	Path string `yaml:"path"`
 	// Git is true when Path is a clone flamconf manages.
 	Git bool `yaml:"git,omitempty"`
+	// Branch is the branch a git registry follows, if not its default one.
+	Branch string `yaml:"branch,omitempty"`
 }
 
 // Dir returns the flamconf config folder.
