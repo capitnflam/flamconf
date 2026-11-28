@@ -45,7 +45,7 @@ jobs:
       - uses: goreleaser/goreleaser-action@v7.3.0
         with:
           distribution: goreleaser
-          version: '~> v2'
+          version: v2.20.3 # same as release.yml
           args: release --snapshot --clean --skip=publish
 
   # Builds the Docker sandbox from scripts/sandbox.sh and installs a module
