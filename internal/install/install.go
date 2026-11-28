@@ -419,6 +419,19 @@ func Apply(plan *Plan, st *config.State, opts Options) error {
 	if len(plan.Conflicts) > 0 {
 		return fmt.Errorf("plan has %d conflicts", len(plan.Conflicts))
 	}
+	return applyActions(plan, st, opts)
+}
+
+// ApplyAround carries out a plan's actions like Apply, but leaves the
+// files of its conflicts alone instead of refusing the whole plan. It is
+// for `flamconf watch`, which keeps the files it can up to date and never
+// touches one changed in place (an edited copy, a replaced or retargeted
+// link) or one flamconf did not create.
+func ApplyAround(plan *Plan, st *config.State, opts Options) error {
+	return applyActions(plan, st, opts)
+}
+
+func applyActions(plan *Plan, st *config.State, opts Options) error {
 	if plan.NeedsSymlinks() {
 		if err := CheckSymlinks(opts.RenderedDir, opts.GOOS); err != nil {
 			return err
