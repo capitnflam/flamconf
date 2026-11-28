@@ -6,6 +6,7 @@ files:
       linux: ~/.config/nvim
       darwin: ~/.config/nvim
       windows: '{{ env "LOCALAPPDATA" }}/nvim'
+tools: [nvim]
 commands:
   - description: Install Neovim
     run:

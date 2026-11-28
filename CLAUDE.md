@@ -62,6 +62,7 @@ internal/render/     filling templates and dest paths with machine facts and var
 internal/secrets/    looking up template secrets (env, secrets file, command)
 internal/install/    planning and applying installs, tracking installed files, status
 internal/diff/       unified diffs of text, for `flamconf diff`
+internal/doctor/     turning status and missing tools into findings, for `flamconf doctor`
 examples/registry/   a complete example registry, used by tests
 ```
 
