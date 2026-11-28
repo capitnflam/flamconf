@@ -55,7 +55,11 @@ type Module struct {
 	Requires  []string            `yaml:"requires"`
 	Variables map[string]Variable `yaml:"variables"`
 	Files     []File              `yaml:"files"`
-	Commands  []Command           `yaml:"commands"`
+	// Tools lists the programs the module's files are for, such as nvim,
+	// each the same on every platform or set per platform. `flamconf doctor`
+	// reports the ones not found on PATH.
+	Tools    []PerOS   `yaml:"tools"`
+	Commands []Command `yaml:"commands"`
 }
 
 // Variable is a value a module's templates need, asked of the user on first install.
@@ -99,6 +103,17 @@ func (f File) EffectiveInstall() string {
 type Command struct {
 	Description string `yaml:"description"`
 	Run         PerOS  `yaml:"run"`
+}
+
+// ToolsFor returns the programs the module expects on goos.
+func (m *Module) ToolsFor(goos string) []string {
+	var out []string
+	for _, t := range m.Tools {
+		if name, ok := t.For(goos); ok {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // SupportsOS reports whether the module can be installed on goos.
@@ -148,6 +163,13 @@ func (m *Module) validate() []string {
 	for i, f := range m.Files {
 		where := fmt.Sprintf("files[%d]", i)
 		p = append(p, m.validateFile(where, f)...)
+	}
+	for i, t := range m.Tools {
+		where := fmt.Sprintf("tools[%d]", i)
+		if t.IsZero() {
+			p = append(p, where+": a program name is required")
+		}
+		p = append(p, t.validate(where)...)
 	}
 	for i, c := range m.Commands {
 		where := fmt.Sprintf("commands[%d]", i)

@@ -57,6 +57,9 @@ func printModule(w io.Writer, m *registry.Module, goos string) {
 	if len(m.Requires) > 0 {
 		fmt.Fprintf(w, "Requires: %s\n", strings.Join(m.Requires, ", "))
 	}
+	if tools := m.ToolsFor(goos); len(tools) > 0 {
+		fmt.Fprintf(w, "Tools: %s\n", strings.Join(tools, ", "))
+	}
 
 	if len(m.Variables) > 0 {
 		fmt.Fprintln(w, "\nVariables:")

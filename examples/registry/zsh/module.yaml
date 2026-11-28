@@ -2,6 +2,7 @@ name: zsh
 description: Zsh shell config
 platforms: [linux, darwin]
 requires: [git]
+tools: [zsh]             # programs these files are for; `flamconf doctor` checks they are on PATH
 variables:
   editor:
     prompt: Default editor

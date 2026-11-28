@@ -34,6 +34,7 @@ flamconf install --dry-run                      # what reinstalling would change
 flamconf install                                # bring installed modules up to date
 flamconf status                                 # which installed files match the registry
 flamconf diff                                   # what install would change, as a diff
+flamconf doctor                                 # drifted files, broken links, missing tools
 flamconf update                                 # pull the registry, show what changed, install again
 flamconf uninstall nvim                         # remove a module's files
 ```
@@ -65,6 +66,7 @@ name: zsh
 description: Zsh shell config
 platforms: [linux, darwin]     # omit for all platforms
 requires: [git]                # other modules installed first
+tools: [zsh]                   # programs the files are for; see `flamconf doctor`
 variables:
   editor:
     prompt: Default editor
@@ -84,6 +86,12 @@ commands:                      # printed for you to run; flamconf never runs the
       linux: sudo apt install zsh
       darwin: brew install zsh
 ```
+
+`tools` names the programs the module's files are for. flamconf doesn't
+install them: `flamconf doctor` reports the ones it can't find on `PATH`,
+with the module's suggested `commands` to install them. Like `dest`, each
+entry is one name, or a map keyed by platform for a program named
+differently on each (`{linux: fdfind, darwin: fd}`).
 
 `dest` and `run` take either one string for every platform, or a map keyed by
 `linux`, `darwin` and `windows`. A platform missing from the map skips that
@@ -286,6 +294,36 @@ and a file install would remove as deleted. Files install won't overwrite
 too, under a note, so you can see what you would lose, or copy your changes
 back into the registry. Notes about modules that can't be checked go to
 standard error, so the output can be saved as a patch.
+
+## Finding problems
+
+`flamconf doctor` checks the installed modules (or the modules you name) and
+lists what needs fixing, with what to do about each:
+
+- files that drifted from the registry, in any `flamconf status` state other
+  than `in sync` or `yours`: missing or out of date files, broken links,
+  edited copies, links that were replaced or retargeted, files in the way;
+- files installed as copies because symlinks can't be created, and whether
+  symlinks can be created now (warnings);
+- the `tools` a module lists that aren't on `PATH`, with the module's
+  suggested `commands` to install them;
+- modules that can't be checked, such as one no longer in the registry.
+
+It changes nothing. It exits with status 1 when it finds a problem, so it can
+run in scripts; warnings alone don't fail it.
+
+```console
+$ flamconf doctor
+git: ok
+nvim
+  problem: ~/.config/nvim/init.lua: missing
+    fix: run `flamconf install nvim`
+  problem: `nvim` is not on PATH
+    fix: install it; the module suggests:
+      brew install neovim
+
+error: found 2 problems
+```
 
 ## Updating
 

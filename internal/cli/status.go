@@ -41,9 +41,10 @@ the way. Nothing is changed.`,
 // moduleReport is the state of one module's files, or why they can't be
 // checked.
 type moduleReport struct {
-	name  string
-	files []install.FileStatus
-	err   error
+	name   string
+	module *registry.Module // nil when it isn't in the registry
+	files  []install.FileStatus
+	err    error
 }
 
 // checkModules works out the state of the files of the modules named, or of
@@ -97,26 +98,27 @@ func checkModules(cmd *cobra.Command, opts *rootOptions, names []string) ([]modu
 	var reports []moduleReport
 	for _, n := range names {
 		r := moduleReport{name: n}
-		r.files, r.err = checkModule(reg, n, cfg, st, facts, lookup, iopts)
+		r.module, r.files, r.err = checkModule(reg, n, cfg, st, facts, lookup, iopts)
 		reports = append(reports, r)
 	}
 	return reports, facts.Home, nil
 }
 
-func checkModule(reg *registry.Registry, name string, cfg *config.Config, st *config.State, facts render.Facts, lookup render.SecretFunc, iopts install.Options) ([]install.FileStatus, error) {
+func checkModule(reg *registry.Registry, name string, cfg *config.Config, st *config.State, facts render.Facts, lookup render.SecretFunc, iopts install.Options) (*registry.Module, []install.FileStatus, error) {
 	m, err := reg.Module(name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !m.SupportsOS(iopts.GOOS) {
-		return nil, fmt.Errorf("not for %s", iopts.GOOS)
+		return m, nil, fmt.Errorf("not for %s", iopts.GOOS)
 	}
 	vars, err := install.ResolveVars(m, cfg.Modules[name].Vars, nil, nil, nil)
 	if err != nil {
-		return nil, fmt.Errorf("%w (or run `flamconf install %s` to answer it)", err, name)
+		return m, nil, fmt.Errorf("%w (or run `flamconf install %s` to answer it)", err, name)
 	}
 	in := install.Module{Module: m, Data: render.Data{Facts: facts, Module: name, Vars: vars, Secrets: lookup}}
-	return install.Status([]install.Module{in}, st, iopts)
+	files, err := install.Status([]install.Module{in}, st, iopts)
+	return m, files, err
 }
 
 // statusHint says what install does about a file in each state.
