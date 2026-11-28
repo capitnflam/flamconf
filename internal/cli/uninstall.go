@@ -32,7 +32,8 @@ The module's saved variable answers are forgotten too. A module that another
 installed module requires can only be uninstalled together with it.`,
 		Example: `  flamconf uninstall nvim
   flamconf uninstall zsh --dry-run`,
-		Args: cobra.MinimumNArgs(1),
+		Args:              cobra.MinimumNArgs(1),
+		ValidArgsFunction: completeInstalledModules,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runUninstall(cmd, opts, args, dryRun)
 		},

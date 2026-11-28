@@ -22,6 +22,7 @@ files in the way) are shown too, with a note above the diff, so you can see
 what you would lose or bring back into the registry. Nothing is changed.`,
 		Example: `  flamconf diff
   flamconf diff git`,
+		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 			reports, home, err := checkModules(cmd, opts, args)

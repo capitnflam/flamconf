@@ -28,6 +28,7 @@ func NewRootCmd(version string) *cobra.Command {
 	}
 	cmd.PersistentFlags().StringVar(&opts.registryPath, "registry", "",
 		"use the registry in this folder instead of the one set by `flamconf init`")
+	_ = cmd.MarkPersistentFlagDirname("registry")
 
 	cmd.AddCommand(
 		newInitCmd(),
@@ -61,6 +62,7 @@ func (o *rootOptions) loadRegistry() (*registry.Registry, error) {
 
 func addOSFlag(cmd *cobra.Command, target *string) {
 	cmd.Flags().StringVar(target, "os", runtime.GOOS, "show the view for this platform (linux, darwin, windows)")
+	_ = cmd.RegisterFlagCompletionFunc("os", completeOS)
 }
 
 func checkOS(goos string) error {
