@@ -132,6 +132,7 @@ flamconf install zsh nvim                          # install modules
 flamconf install git --set git.email=me@example.com
 flamconf install --file machine.yaml               # the modules and answers in a file
 flamconf install -f machine.yaml --profile work    # with the file's work profile
+flamconf install -f machine.yaml -p work,server    # with both, server's answers winning
 flamconf install --dry-run                         # what installing again would change
 flamconf install                                   # bring installed modules up to date
 ```
@@ -173,7 +174,7 @@ warns (see [Windows and the copy fallback](files.md#windows-and-the-copy-fallbac
 | --- | --- |
 | `--set module.variable=value` | Give or change a variable's answer without being asked. Repeat it for several. The module must be one being installed. |
 | `-f`, `--file <file>` | Install the modules listed in this [install file](#install-files), with its answers. Modules named on the command line are installed too. |
-| `-p`, `--profile <name>` | Use this [profile](#profiles) of the `--file`, instead of the one matching this machine's hostname. |
+| `-p`, `--profile <name>[,<name>...]` | Use these [profiles](#profiles) of the `--file`, in this order, instead of the ones matching this machine's hostname. Comma-separated, or repeat the flag. |
 | `--backup` | Move files in the way into flamconf's [backups](files.md#backups) instead of stopping. |
 | `-n`, `--dry-run` | Show what would change, without changing anything. |
 
@@ -240,23 +241,33 @@ Using profile work (host work-laptop matches work-*).
 $ flamconf install --file machine.yaml --profile server
 Using profile server.
 ...
+$ flamconf install --file machine.yaml --profile work,server
+Using profile work.
+Using profile server.
+...
 ```
 
-A machine gets the top-level modules plus those of at most one profile:
+A machine gets the top-level modules plus those of every profile it uses:
 
-- `--profile <name>` picks that profile, whatever the hostname.
-- Otherwise the profile with a `hosts` pattern matching the hostname is used.
-  Patterns take `*` (any characters) and `?` (one character), ignore case,
-  and match the whole hostname or its first part (`laptop` matches
+- `--profile` names the profiles to use, whatever the hostname:
+  `--profile work,server`, or `-p work -p server`.
+- Otherwise every profile with a `hosts` pattern matching the hostname is
+  used. Patterns take `*` (any characters) and `?` (one character), ignore
+  case, and match the whole hostname or its first part (`laptop` matches
   `laptop.local`). Quote them, as YAML gives `*` and `?` their own meanings.
-  A hostname matching several profiles is an error: pick one with
-  `--profile`.
 - If no profile matches, only the top-level modules are installed. A file
   with no top-level modules then stops and asks for `--profile`.
 
-A profile's answer to a variable replaces the top-level one; answers it
-leaves out are kept. Each profile must list at least one module, and
-`hosts` is optional, for profiles you only pick by name.
+Answers are layered: the top-level answers first, then each profile's on top,
+so a profile's answer to a variable replaces the one before it, and answers
+it leaves out are kept. Named profiles are applied in the order given, so the
+last one named wins. Profiles picked by hostname have no order, so if two of
+them answer the same variable differently, flamconf stops and asks you to
+name them with `--profile` in the order you want; profiles that agree, or
+answer different variables, combine without a fuss.
+
+Each profile must list at least one module, and `hosts` is optional, for
+profiles you only pick by name.
 
 ## `adopt`
 

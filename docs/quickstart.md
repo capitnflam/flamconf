@@ -174,7 +174,8 @@ flamconf install git
 To install the same modules and answers everywhere, write them in an
 [install file](commands.md#install-files) and run
 `flamconf install --file machine.yaml`. Its [profiles](commands.md#profiles)
-let one file give work, home and server machines different modules.
+let one file give work, home and server machines different modules, and a
+machine can combine several.
 
 ## Next
 
