@@ -20,11 +20,11 @@ import (
 
 func newInstallCmd(opts *rootOptions) *cobra.Command {
 	var (
-		sets    []string
-		file    string
-		profile string
-		backup  bool
-		dryRun  bool
+		sets     []string
+		file     string
+		profiles []string
+		backup   bool
+		dryRun   bool
 	)
 	cmd := &cobra.Command{
 		Use:   "install [module...]",
@@ -40,8 +40,9 @@ A variable is asked once and its answer saved; --set gives or changes one.
 --file reads the modules to install, and answers to their variables, from a
 YAML file, so the same setup can be installed again on any machine. Variables
 the file leaves out are asked as usual. A file can hold profiles, each adding
-modules and answers for one kind of machine: --profile picks one, otherwise
-the profile whose hosts match this machine's hostname is used.
+modules and answers for one kind of machine: --profile picks one or more, in
+order (a later profile's answers win), otherwise every profile whose hosts
+match this machine's hostname is used.
 
 flamconf never overwrites a file it did not create. If one is in the way,
 nothing is installed; --backup moves such files into flamconf's backups
@@ -50,15 +51,16 @@ folder first, and ` + "`flamconf restore`" + ` puts them back.`,
   flamconf install git --set git.email=me@example.com
   flamconf install --file machine.yaml
   flamconf install --file machine.yaml --profile work
+  flamconf install --file machine.yaml --profile work,server
   flamconf install --dry-run`,
 		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runInstall(cmd, opts, args, sets, file, profile, backup, dryRun)
+			return runInstall(cmd, opts, args, sets, file, profiles, backup, dryRun)
 		},
 	}
 	cmd.Flags().StringArrayVar(&sets, "set", nil, "set a variable, as module.variable=value (repeatable)")
 	cmd.Flags().StringVarP(&file, "file", "f", "", "install the modules listed in this file, with its variable answers")
-	cmd.Flags().StringVarP(&profile, "profile", "p", "", "use this profile of the --file (default: the one matching this hostname)")
+	cmd.Flags().StringSliceVarP(&profiles, "profile", "p", nil, "use these profiles of the --file, in order, comma-separated or repeated (default: those matching this hostname)")
 	cmd.Flags().BoolVar(&backup, "backup", false, backupUsage)
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "show what would change without changing anything")
 	_ = cmd.MarkFlagFilename("file", "yaml", "yml")
@@ -66,7 +68,7 @@ folder first, and ` + "`flamconf restore`" + ` puts them back.`,
 	return cmd
 }
 
-func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file, profile string, backup, dryRun bool) error {
+func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file string, profiles []string, backup, dryRun bool) error {
 	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	reg, err := opts.loadRegistry()
 	if err != nil {
@@ -91,16 +93,17 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		if err != nil {
 			return err
 		}
-		if inFile, err = f.Select(profile, facts.Hostname); err != nil {
+		if inFile, err = f.Select(profiles, facts.Hostname); err != nil {
 			return fmt.Errorf("%s: %w", file, err)
 		}
-		switch {
-		case inFile.Host != "":
-			fmt.Fprintf(out, "Using profile %s (host %s matches %s).\n", inFile.Profile, facts.Hostname, inFile.Host)
-		case inFile.Profile != "":
-			fmt.Fprintf(out, "Using profile %s.\n", inFile.Profile)
+		for _, p := range inFile.Profiles {
+			if p.Host != "" {
+				fmt.Fprintf(out, "Using profile %s (host %s matches %s).\n", p.Name, facts.Hostname, p.Host)
+			} else {
+				fmt.Fprintf(out, "Using profile %s.\n", p.Name)
+			}
 		}
-	} else if profile != "" {
+	} else if len(profiles) > 0 {
 		return errors.New("--profile picks a profile of an install file; pass the file with --file")
 	}
 
