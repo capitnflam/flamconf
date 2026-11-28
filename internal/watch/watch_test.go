@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -33,7 +34,8 @@ func start(t *testing.T, roots ...string) <-chan []string {
 				t.Error(err)
 			}
 		case <-time.After(10 * time.Second):
-			t.Error("Run did not stop")
+			buf := make([]byte, 1<<20)
+			t.Errorf("Run did not stop; goroutines:\n%s", buf[:runtime.Stack(buf, true)])
 		}
 	})
 	select {

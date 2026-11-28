@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -44,8 +45,14 @@ func startWatch(t *testing.T, args ...string) *syncBuffer {
 	go func() { done <- cmd.ExecuteContext(ctx) }()
 	t.Cleanup(func() {
 		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("watch: %v\n%s", err, out)
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("watch: %v\n%s", err, out)
+			}
+		case <-time.After(15 * time.Second):
+			buf := make([]byte, 1<<20)
+			t.Errorf("watch did not stop; output:\n%s\ngoroutines:\n%s", out, buf[:runtime.Stack(buf, true)])
 		}
 	})
 	eventually(t, func() bool { return strings.Contains(out.String(), "Watching ") }, "watch to start", out)
