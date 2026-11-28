@@ -43,6 +43,7 @@ func NewRootCmd(version string) *cobra.Command {
 		newStatusCmd(opts),
 		newDiffCmd(opts),
 		newDoctorCmd(opts),
+		newLintCmd(opts),
 		newUninstallCmd(opts),
 		newUpdateCmd(opts),
 		newRestoreCmd(),
@@ -53,23 +54,33 @@ func NewRootCmd(version string) *cobra.Command {
 
 // loadRegistry returns the registry named by --registry, or the one in the machine config.
 func (o *rootOptions) loadRegistry() (*registry.Registry, error) {
-	if o.registryPath != "" {
-		return registry.Load(o.registryPath)
-	}
-	cfg, err := config.Load()
+	root, err := o.registryRoot()
 	if err != nil {
 		return nil, err
 	}
+	return registry.Load(root)
+}
+
+// registryRoot returns the folder named by --registry, or the registry
+// folder in the machine config.
+func (o *rootOptions) registryRoot() (string, error) {
+	if o.registryPath != "" {
+		return o.registryPath, nil
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return "", err
+	}
 	if cfg.Registry.Path == "" {
 		// The config was written by an install run with --registry.
-		return nil, config.ErrNotInitialized
+		return "", config.ErrNotInitialized
 	}
 	if cfg.Registry.Git {
 		if _, err := os.Stat(cfg.Registry.Path); errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("the registry clone at %s is missing; run `flamconf update` to clone it again", cfg.Registry.Path)
+			return "", fmt.Errorf("the registry clone at %s is missing; run `flamconf update` to clone it again", cfg.Registry.Path)
 		}
 	}
-	return registry.Load(cfg.Registry.Path)
+	return cfg.Registry.Path, nil
 }
 
 func addOSFlag(cmd *cobra.Command, target *string) {

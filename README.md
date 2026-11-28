@@ -80,6 +80,7 @@ flamconf adopt ~/.vimrc                         # move a file you have into the 
 flamconf status                                 # which installed files match the registry
 flamconf diff                                   # what install would change, as a diff
 flamconf doctor                                 # drifted files, broken links, missing tools
+flamconf lint .                                 # check a registry you are writing for mistakes
 flamconf update                                 # pull the registry, show what changed, install again
 flamconf uninstall nvim                         # remove a module's files
 flamconf restore latest                         # put back files install --backup moved aside

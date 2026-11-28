@@ -9,6 +9,7 @@ flamconf adopt <path>...           move existing files into the registry and ins
 flamconf status [module...]        show whether installed files match the registry
 flamconf diff [module...]          show what install would change, as diffs
 flamconf doctor [module...]        find problems with the installed modules
+flamconf lint [folder]             check a registry for mistakes, for registry authors
 flamconf update                    pull the registry and install again
 flamconf uninstall <module>...     remove the files of installed modules
 flamconf restore [backup]          list backups, or put a backup's files back
@@ -420,6 +421,52 @@ fixing, with what to do about each:
 
 It changes nothing. It exits with status 1 when it finds a problem, so it can
 run in scripts; warnings alone don't fail it.
+
+## `lint`
+
+```console
+$ flamconf lint ~/dotfiles
+git: ok
+npm: ok
+nvim
+  warning: nvim/module.yaml: files[0] (nvim/): no dest for windows, so it isn't installed there
+    fix: add a dest for windows, or list the platforms it is for in when.os to say it's on purpose
+zsh
+  problem: zsh/zshrc.tmpl: uses .Vars.edtor, which the module doesn't declare
+    fix: add edtor under variables in module.yaml, or fix the name
+  warning: zsh/module.yaml: variables.editor: no template or dest uses it
+    fix: remove it, or use it as {{ .Vars.editor }}
+
+error: found 1 problem and 2 warnings
+```
+
+Checks a registry for mistakes before anyone installs it: the folder given,
+or else the `--registry` folder, or else the registry set by `init`. Nothing
+is installed, and it doesn't need a machine config. It reports:
+
+- everything that makes the registry invalid, as every command would (when
+  the registry is invalid, that is all it reports, as the rest can't be
+  checked yet);
+- templates, and `dest` values, that don't parse;
+- templates and `dest` values that use a variable the module doesn't declare
+  (`{{ .Vars.edtor }}`), or a field templates don't have (`{{ .Hostnme }}`);
+- [variables](registry.md#variables) that no template or `dest` uses
+  (a warning; not checked for a module whose templates use `.Vars` as a
+  whole, as in `{{ index .Vars "name" }}`);
+- file entries whose `dest` map has nothing for a platform the module
+  supports, and entries whose `when.os` names none of them (warnings).
+
+A `dest` map that leaves a platform out skips the entry there on purpose
+(`adopt` writes a `dest` for the current platform only), so it is only a
+warning. To say it's on purpose, list the platforms the entry is for in
+[`when.os`](registry.md#conditions), or the module's in `platforms`.
+
+| Flag | Meaning |
+| --- | --- |
+| `--strict` | Fail on warnings too. |
+
+It exits with status 1 when it finds a problem, or with `--strict` a
+warning, so it can run in a registry's CI.
 
 ## `update`
 
