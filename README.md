@@ -23,7 +23,7 @@ on each machine, filling in templates with that machine's details.
 go install github.com/capitnflam/flamconf/cmd/flamconf@latest
 ```
 
-Once a release is out, you can also use Homebrew
+You can also use Homebrew
 (`brew tap capitnflam/flamconf https://github.com/capitnflam/flamconf`, then
 `brew install --cask flamconf`), Scoop on Windows, or a download from the
 [releases page](https://github.com/capitnflam/flamconf/releases). See
