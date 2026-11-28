@@ -1,0 +1,22 @@
+{
+    "version": "0.1.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/capitnflam/flamconf/releases/download/v0.1.0/flamconf_0.1.0_windows_amd64.zip",
+            "bin": [
+                "flamconf.exe"
+            ],
+            "hash": "4e1227a4690a5a28ce97ac5066abbabdbb408e100c1a3a4f4f739318f2fbdce5"
+        },
+        "arm64": {
+            "url": "https://github.com/capitnflam/flamconf/releases/download/v0.1.0/flamconf_0.1.0_windows_arm64.zip",
+            "bin": [
+                "flamconf.exe"
+            ],
+            "hash": "872378a8fc3416354680c62db2c67c0c83944e27569777f1af295ad87b7a2a80"
+        }
+    },
+    "homepage": "https://github.com/capitnflam/flamconf",
+    "license": "MIT",
+    "description": "Dotfile manager for Linux, macOS and Windows, with templates and a registry"
+}
