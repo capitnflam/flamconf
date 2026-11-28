@@ -45,6 +45,7 @@ func NewRootCmd(version string) *cobra.Command {
 		newDoctorCmd(opts),
 		newLintCmd(opts),
 		newUninstallCmd(opts),
+		newEditCmd(opts),
 		newUpdateCmd(opts),
 		newRestoreCmd(),
 		newAdoptCmd(opts),

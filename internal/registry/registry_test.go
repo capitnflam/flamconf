@@ -428,3 +428,52 @@ files:
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestSourceFiles(t *testing.T) {
+	reg, err := Load(exampleRegistry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zsh, err := reg.Module("zsh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		goos, goarch string
+		want         []string
+	}{
+		{"linux", "amd64", []string{"zshrc.tmpl", "zsh.d/aliases.zsh", "zsh.d/ls.zsh.tmpl", "zshrc.user"}},
+		{"darwin", "arm64", []string{"zshrc.tmpl", "zsh.d/aliases.zsh", "zsh.d/ls.zsh.tmpl", "zshrc.user", "brew/arm64.zsh"}},
+	} {
+		got, err := zsh.SourceFiles(tc.goos, tc.goarch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rel []string
+		for _, p := range got {
+			r, err := filepath.Rel(zsh.Dir, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rel = append(rel, filepath.ToSlash(r))
+		}
+		if strings.Join(rel, " ") != strings.Join(tc.want, " ") {
+			t.Errorf("%s/%s: SourceFiles = %v, want %v", tc.goos, tc.goarch, rel, tc.want)
+		}
+	}
+}
+
+func TestSourceFilesListsSharedSourceOnce(t *testing.T) {
+	m := &Module{Name: "m", Dir: t.TempDir()}
+	if err := os.WriteFile(filepath.Join(m.Dir, "rc"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.Files = []File{
+		{Src: "rc", Dest: PerOS{All: "~/.rc", isSet: true}},
+		{Src: "rc", Dest: PerOS{All: "~/.rc2", isSet: true}},
+	}
+	got, err := m.SourceFiles("linux", "amd64")
+	if err != nil || len(got) != 1 {
+		t.Errorf("SourceFiles = %v, %v", got, err)
+	}
+}

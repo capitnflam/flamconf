@@ -2,6 +2,7 @@ package registry
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -243,6 +244,50 @@ func (m *Module) SupportsOS(goos string) bool {
 // SourcePath returns the absolute path of a file entry's source.
 func (m *Module) SourcePath(f File) string {
 	return filepath.Join(m.Dir, filepath.FromSlash(strings.TrimSuffix(f.Src, "/")))
+}
+
+// SourceFiles returns the registry files of the entries the module installs
+// on goos and goarch, as absolute paths in the order of module.yaml, with
+// the regular files inside a folder tree in name order. A file shared by
+// several entries is listed once.
+func (m *Module) SourceFiles(goos, goarch string) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	for _, f := range m.Files {
+		if _, ok := f.DestFor(goos, goarch); !ok {
+			continue
+		}
+		src := m.SourcePath(f)
+		info, err := os.Stat(src)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() {
+			add(src)
+			continue
+		}
+		err = filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			// Install follows links inside the registry, and skips
+			// anything that isn't a regular file.
+			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+				add(path)
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func (m *Module) validate() []string {
