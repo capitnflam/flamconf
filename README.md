@@ -95,6 +95,9 @@ instead of the one set by `init`; repeat it to stack several as layers.
 
 ## Documentation
 
+The documentation is published at
+<https://capitnflam.github.io/flamconf/>, built from [`docs/`](docs).
+
 - [Installing flamconf](docs/install.md): Homebrew, Scoop, release
   downloads, `go install`, shell completions.
 - [Quickstart](docs/quickstart.md): make a registry, install it, change it.

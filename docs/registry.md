@@ -3,7 +3,7 @@
 A **registry** is where you keep your configs: a git repo or a local folder
 holding a `registry.yaml` and one folder per **module**. A module is a set of
 files that install together, such as your zsh config, described by its
-`module.yaml`. [`examples/registry`](../examples/registry) is a complete
+`module.yaml`. [`examples/registry`](https://github.com/capitnflam/flamconf/tree/main/examples/registry) is a complete
 registry using every feature below.
 
 ## Layout
@@ -342,7 +342,7 @@ copy. `flamconf diff` doesn't show such files' contents, only that they
 differ. `status`, `diff` and `doctor` render templates as install does, so
 they look secrets up too. The secrets command comes only from your machine
 config, never from the registry: a module still can't make flamconf run
-anything. See [`examples/registry/npm`](../examples/registry/npm).
+anything. See [`examples/registry/npm`](https://github.com/capitnflam/flamconf/tree/main/examples/registry/npm).
 
 ### Tools
 
