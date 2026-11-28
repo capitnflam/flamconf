@@ -3,9 +3,26 @@ package registry
 import (
 	"bytes"
 	"fmt"
+	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
+
+// Clone clones the git repository at url, with its submodules, into dest,
+// which must not exist. Git's progress goes to progress.
+func Clone(url, dest string, progress io.Writer) error {
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
+	git := exec.Command("git", "clone", "--recurse-submodules", "--", url, dest)
+	git.Stdout, git.Stderr = progress, progress
+	if err := git.Run(); err != nil {
+		return fmt.Errorf("cloning %s: %w (is it a folder that exists, or a git URL?)", url, err)
+	}
+	return nil
+}
 
 // Commit is one commit pulled into a registry clone.
 type Commit struct {

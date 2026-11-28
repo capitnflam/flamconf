@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
@@ -86,14 +85,8 @@ func cloneRegistry(cmd *cobra.Command, url string, force bool) (string, error) {
 			return "", err
 		}
 	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	if err := registry.Clone(url, dest, cmd.ErrOrStderr()); err != nil {
 		return "", err
-	}
-	git := exec.Command("git", "clone", "--recurse-submodules", "--", url, dest)
-	git.Stdout = cmd.ErrOrStderr()
-	git.Stderr = cmd.ErrOrStderr()
-	if err := git.Run(); err != nil {
-		return "", fmt.Errorf("cloning %s: %w (is it a folder that exists, or a git URL?)", url, err)
 	}
 	return dest, nil
 }
