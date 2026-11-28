@@ -43,6 +43,11 @@ their GitHub URL, since relative links out of `docs/` break on the site.
   updates and removes it. `mode: once`: a plain **copy**, created only if
   missing, never tracked or touched again (for user-owned files like
   `~/.zshrc.user`; a link would make the user's edits change the registry).
+- **Layered registries**: `init` sets the base registry and `layer add`
+  stacks more on top (machine config `layers:`, lowest first; repeated
+  `--registry` does the same for one command). A module in a higher layer
+  replaces the same-named module below it as a whole (module-level, not
+  file-level, override); requirements are checked across the stacked layers.
 - **No install hooks.** Modules may list `commands`, which flamconf only
   prints for the user to run. flamconf never executes them.
 - `dest` and `run` take a single string or a map keyed by `linux`, `darwin`,

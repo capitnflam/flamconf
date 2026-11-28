@@ -29,6 +29,9 @@ type Registry struct {
 	Name        string             `yaml:"name"`
 	Description string             `yaml:"description"`
 	Modules     map[string]*Module `yaml:"-"`
+	// Layers holds each registry of a layered load, bottom first, as
+	// loaded on its own. It is empty when a single registry is loaded.
+	Layers []*Registry `yaml:"-"`
 }
 
 // ModuleNames returns the module names in sorted order.
@@ -54,16 +57,127 @@ func (r *Registry) Module(name string) (*Module, error) {
 // Load reads and validates the registry at root. All validation problems are
 // reported together so a registry author can fix them in one pass.
 func Load(root string) (*Registry, error) {
+	return LoadLayers([]string{root})
+}
+
+// LoadLayers reads the registries at roots and stacks them as layers, the
+// first one at the bottom: a module in a higher layer replaces the module of
+// the same name in every layer below it, as a whole. A module may require
+// modules of any layer, and requirements are checked once the layers are
+// stacked, so a personal layer can build on a team one.
+//
+// The result's Root and Name are the top layer's, so new modules go there,
+// and Layers holds each layer as loaded on its own.
+func LoadLayers(roots []string) (*Registry, error) {
+	if len(roots) == 0 {
+		return nil, errors.New("no registry to load")
+	}
+	merged := &Registry{Modules: map[string]*Module{}}
+	names := map[string]string{} // layer name -> root
+	// A single registry's problems are all reported together, with those of
+	// its requirements; with layers, the first invalid layer is reported.
+	var problems []string
+	for _, root := range roots {
+		layer, layerProblems, err := loadLayer(root)
+		if err != nil {
+			return nil, err
+		}
+		if len(roots) == 1 {
+			problems = layerProblems
+		} else if len(layerProblems) > 0 {
+			problems = layerProblems
+			sort.Strings(problems)
+			return nil, &ValidationError{Root: layer.Root, Problems: problems}
+		}
+		if prev, dup := names[layer.Name]; dup {
+			if prev == layer.Root {
+				return nil, fmt.Errorf("registry %s is layered twice", layer.Root)
+			}
+			return nil, fmt.Errorf("registries %s and %s are both named %q; layered registries need names of their own (the name in %s)",
+				prev, layer.Root, layer.Name, ManifestFile)
+		}
+		names[layer.Name] = layer.Root
+		merged.Layers = append(merged.Layers, layer)
+		for name, m := range layer.Modules {
+			if below, ok := merged.Modules[name]; ok {
+				m.Overrides = append(append([]string{}, below.Overrides...), below.Layer)
+			}
+			merged.Modules[name] = m
+		}
+	}
+	top := merged.Layers[len(merged.Layers)-1]
+	merged.Root, merged.Name, merged.Description = top.Root, top.Name, top.Description
+	if len(roots) == 1 {
+		merged.Layers = nil
+		top.Layers = nil
+	}
+
+	// Requirements are checked on the stacked modules, with each problem
+	// naming the layer of the module when there is more than one.
+	where := func(m *Module) string {
+		rel := filepath.Base(m.Dir) + "/" + ModuleFile
+		if len(merged.Layers) > 1 {
+			return m.Layer + ": " + rel
+		}
+		return rel
+	}
+	for _, name := range merged.ModuleNames() {
+		m := merged.Modules[name]
+		for _, dep := range m.Requires {
+			if _, ok := merged.Modules[dep]; !ok {
+				problems = append(problems, fmt.Sprintf("%s: requires unknown module %q", where(m), dep))
+			}
+		}
+	}
+	problems = append(problems, merged.requireLoops()...)
+	if len(problems) > 0 {
+		sort.Strings(problems)
+		root := merged.Root
+		if len(merged.Layers) > 1 {
+			root = merged.LayerNames()
+		}
+		return nil, &ValidationError{Root: root, Problems: problems}
+	}
+	return merged, nil
+}
+
+// LayerNames describes the layers, bottom first, as "team + personal".
+func (r *Registry) LayerNames() string {
+	if len(r.Layers) == 0 {
+		return r.Name
+	}
+	names := make([]string, len(r.Layers))
+	for i, l := range r.Layers {
+		names[i] = l.Name
+	}
+	return strings.Join(names, " + ")
+}
+
+// Roots returns the folder of each layer, bottom first.
+func (r *Registry) Roots() []string {
+	if len(r.Layers) == 0 {
+		return []string{r.Root}
+	}
+	roots := make([]string, len(r.Layers))
+	for i, l := range r.Layers {
+		roots[i] = l.Root
+	}
+	return roots
+}
+
+// loadLayer reads the registry at root on its own, checking everything but
+// what its modules require, which may be in another layer.
+func loadLayer(root string) (*Registry, []string, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	reg := &Registry{Root: abs, Modules: map[string]*Module{}}
 	if err := readYAML(filepath.Join(abs, ManifestFile), reg); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("%s is not a flamconf registry: missing %s", abs, ManifestFile)
+			return nil, nil, fmt.Errorf("%s is not a flamconf registry: missing %s", abs, ManifestFile)
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	reg.Root = abs
 
@@ -74,7 +188,7 @@ func Load(root string) (*Registry, error) {
 
 	entries, err := os.ReadDir(abs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
@@ -90,7 +204,7 @@ func Load(root string) (*Registry, error) {
 			problems = append(problems, err.Error())
 			continue
 		}
-		m.Dir = dir
+		m.Dir, m.Root, m.Layer = dir, abs, reg.Name
 		rel := filepath.ToSlash(filepath.Join(e.Name(), ModuleFile))
 		for _, p := range m.validate() {
 			problems = append(problems, rel+": "+p)
@@ -105,24 +219,7 @@ func Load(root string) (*Registry, error) {
 		}
 		reg.Modules[m.Name] = m
 	}
-
-	for _, name := range reg.ModuleNames() {
-		m := reg.Modules[name]
-		for _, dep := range m.Requires {
-			if _, ok := reg.Modules[dep]; !ok {
-				problems = append(problems, fmt.Sprintf("%s/%s: requires unknown module %q",
-					filepath.Base(m.Dir), ModuleFile, dep))
-			}
-		}
-	}
-
-	problems = append(problems, reg.requireLoops()...)
-
-	if len(problems) > 0 {
-		sort.Strings(problems)
-		return nil, &ValidationError{Root: abs, Problems: problems}
-	}
-	return reg, nil
+	return reg, problems, nil
 }
 
 // ValidationError lists every problem found in a registry.

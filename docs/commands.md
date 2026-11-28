@@ -2,6 +2,8 @@
 
 ```
 flamconf init <git-url | path>     point this machine at a registry, or start one with --new
+flamconf layer add <url | path>    stack another registry on top, such as a personal one
+flamconf layer list | remove       list the layers, or remove one
 flamconf list                      list the registry's modules
 flamconf show <module>             show a module's files, variables and commands
 flamconf install [module...]       install modules, or bring installed ones up to date
@@ -11,8 +13,8 @@ flamconf save [module...]          copy changes made to installed files back int
 flamconf status [module...]        show whether installed files match the registry
 flamconf diff [module...]          show what install would change, as diffs
 flamconf doctor [module...]        find problems with the installed modules
-flamconf lint [folder]             check a registry for mistakes, for registry authors
-flamconf update                    pull the registry and install again
+flamconf lint [folder...]          check a registry for mistakes, for registry authors
+flamconf update                    pull the registry and its layers and install again
 flamconf uninstall <module>...     remove the files of installed modules
 flamconf restore [backup]          list backups, or put a backup's files back
 flamconf completion <shell>        print a shell completion script
@@ -23,7 +25,7 @@ takes:
 
 | Flag | Meaning |
 | --- | --- |
-| `--registry <folder>` | Use the registry in this folder instead of the one set by `init`. |
+| `--registry <folder>` | Use the registry in this folder instead of the ones set by `init` and `layer add`. Repeat it to [layer](registry.md#layering-registries) several, the last on top. |
 | `-h`, `--help` | Show help. |
 | `-v`, `--version` | Print flamconf's version (on `flamconf` itself). |
 
@@ -81,6 +83,61 @@ overwrites files. It doesn't run git: make the folder a repo and push it
 yourself to use it on other machines. `--new` can't be combined with
 `--force` or `--branch`.
 
+## `layer`
+
+```sh
+flamconf layer add ~/dotfiles
+flamconf layer add https://github.com/you/dotfiles --branch laptop
+flamconf layer list
+flamconf layer remove personal
+```
+
+Stacks registries on top of the base one set by `init`, such as a personal
+registry on top of a team one. A module in a higher layer replaces the
+module of the same name below it; see
+[Layering registries](registry.md#layering-registries).
+
+`layer add` takes a folder or a git URL, as `init` does: a folder is used
+where it is, and a URL is cloned, with its submodules, into
+`layers/<name>` in flamconf's config folder, where `flamconf update` pulls
+it. The layers are checked together before the new one is added on top,
+and each needs its own `name` in `registry.yaml`. Nothing is installed:
+`layer add` lists the modules the new layer overrides, and
+`flamconf install` installs the installed ones again from it.
+
+```console
+$ flamconf layer add ~/dotfiles
+Added layer "personal" from /home/you/dotfiles (2 modules), on top of team.
+It overrides zsh (from team).
+Run `flamconf install` to install zsh from it.
+```
+
+`layer list` shows the layers from the top down, with how many modules
+each has:
+
+```console
+$ flamconf layer list
+LAYER        MODULES  SOURCE
+personal     2        /home/you/dotfiles
+team (base)  12       https://github.com/acme/dotfiles
+```
+
+`layer remove <name>` takes a layer off, deleting its clone if flamconf
+cloned it (a local folder is left as it is). Installed modules that come
+from the layer would lose their files, so it refuses while any is
+installed: `flamconf uninstall` them first, then install them again once the
+layer is gone to get them from the layers below. The base registry is
+changed with `init`, which checks that the layers still work on top of the
+new one.
+
+Layers are kept in the machine config, under `layers:`, lowest first (see
+[Where flamconf keeps its files](files.md#where-flamconf-keeps-its-files));
+edit that list to reorder them.
+
+| Flag | Meaning |
+| --- | --- |
+| `--branch <name>` | On `layer add`: clone and follow this branch instead of the repository's default one. Only for git URLs. |
+
 ## `list`
 
 ```console
@@ -92,7 +149,9 @@ zsh     linux,darwin  Zsh shell config
 ```
 
 Lists the registry's modules. A module that doesn't support this platform is
-marked `(not for <os>)`.
+marked `(not for <os>)`. With [layers](registry.md#layering-registries), a
+`LAYER` column says which layer each module comes from, and which lower
+layers it overrides; `show` says the same in a `Layer:` line.
 
 | Flag | Meaning |
 | --- | --- |
@@ -325,6 +384,10 @@ Where symlinks can't be created, the adopted files stay where they are as
 copies flamconf tracks, as for `install`
 ([Windows and the copy fallback](files.md#windows-and-the-copy-fallback)).
 
+With [layers](registry.md#layering-registries), a new module goes into the
+top layer, and files added to an existing module go into the layer that
+module comes from.
+
 The registry is changed in place. If it is a git repository, `adopt`
 reminds you to commit and push the new files. For a registry cloned by
 `flamconf init`, do it before the next `flamconf update`, which doesn't
@@ -533,7 +596,12 @@ error: found 1 problem and 2 warnings
 ```
 
 Checks a registry for mistakes before anyone installs it: the folder given,
-or else the `--registry` folder, or else the registry set by `init`. Nothing
+or else the `--registry` folder, or else the registry set by `init` and its
+layers. Several folders are checked as
+[layers](registry.md#layering-registries), the last on top: only the module
+that wins for each name is checked, and a requirement can be met by any
+layer, so check a personal layer on top of the team one it builds on
+(`flamconf lint ~/team ~/dotfiles`). Nothing
 is installed, and it doesn't need a machine config. It reports:
 
 - everything that makes the registry invalid, as every command would (when
@@ -567,17 +635,18 @@ flamconf update
 flamconf update --dry-run
 ```
 
-Pulls the latest registry, lists the commits and files it brought, then
+Pulls the latest registry, and each [layer](#layer), lists the commits and
+files they brought (under a heading per layer when there are layers), then
 installs the modules on this machine again, as `flamconf install` with no
 module named does (a new variable is asked).
 
-- A registry cloned by `init` is fast-forwarded to its upstream, with its
+- A registry cloned by `init` or `layer add` is fast-forwarded to its upstream, with its
   submodules. flamconf never merges or rebases. Installed links point into
   the clone, so files you edit through them change the clone: commit and
   push those edits (or stash them) when `update` says the clone can't be
   fast-forwarded.
 - If the clone's folder was deleted, `update` clones it again from the URL
-  and branch given to `init`, then installs again, which fixes the installed
+  and branch it was cloned from, then installs again, which fixes the installed
   links that pointed into it. Other commands say so and stop until then.
 - A registry in a local folder, or one given with `--registry`, is yours to
   update, so `update` uses it as it is.

@@ -11,7 +11,7 @@ import (
 func newLintCmd(opts *rootOptions) *cobra.Command {
 	var strict bool
 	cmd := &cobra.Command{
-		Use:   "lint [folder]",
+		Use:   "lint [folder]...",
 		Short: "Check a registry for mistakes, for registry authors",
 		Long: `Check a registry (the folder given, or the --registry folder, or the
 registry set by flamconf init) without installing anything, and report:
@@ -28,25 +28,30 @@ A dest map that leaves a platform out skips the entry there on purpose
 (adopt writes dests for the current platform only), so that is a warning.
 List the platforms in when.os, or in the module's platforms, to say so.
 
+Several folders are checked as layers, the last one on top, as flamconf
+uses them; with no folder, the layers set up on this machine are. Only the
+module that wins for each name is checked, and requirements can be met by
+any layer, so a personal layer is checked on top of the team one it builds
+on.
+
 Exits with status 1 when it finds a problem, or with --strict a warning.`,
 		Example: `  flamconf lint .
-  flamconf lint --strict ~/dotfiles`,
-		Args: cobra.MaximumNArgs(1),
+  flamconf lint --strict ~/dotfiles
+  flamconf lint ~/team-dotfiles ~/dotfiles`,
+		Args: cobra.ArbitraryArgs,
 		ValidArgsFunction: func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 			return nil, cobra.ShellCompDirectiveFilterDirs
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			var root string
-			if len(args) == 1 {
-				root = args[0]
-			} else {
+			roots := args
+			if len(roots) == 0 {
 				var err error
-				if root, err = opts.registryRoot(); err != nil {
+				if roots, err = opts.registryRoots(); err != nil {
 					return err
 				}
 			}
-			groups, err := doctor.Lint(root)
+			groups, err := doctor.Lint(roots...)
 			if err != nil {
 				return err
 			}

@@ -81,3 +81,34 @@ func TestStateRoundTrip(t *testing.T) {
 		t.Error("Owner of an unknown file should be false")
 	}
 }
+
+func TestLayerCloneDir(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(EnvConfigDir, dir)
+	for name, want := range map[string]string{
+		"personal":       "personal",
+		"Acme Dotfiles!": "acme-dotfiles",
+		"../escape":      "escape",
+		"日本":             "layer",
+		"my.team_v2":     "my.team_v2",
+	} {
+		got, err := LayerCloneDir(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != filepath.Join(dir, "layers", want) {
+			t.Errorf("LayerCloneDir(%q) = %s, want layers/%s", name, got, want)
+		}
+	}
+}
+
+func TestRegistryRefs(t *testing.T) {
+	if refs := (&Config{}).RegistryRefs(); len(refs) != 0 {
+		t.Errorf("no base registry: %v", refs)
+	}
+	c := &Config{Registry: RegistryRef{Path: "/team"}, Layers: []RegistryRef{{Name: "me", Path: "/me"}}}
+	refs := c.RegistryRefs()
+	if len(refs) != 2 || refs[0].Path != "/team" || refs[1].Name != "me" {
+		t.Errorf("refs = %v", refs)
+	}
+}

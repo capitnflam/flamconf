@@ -35,7 +35,7 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			printModule(cmd.OutOrStdout(), m, goos, goarch)
+			printModule(cmd.OutOrStdout(), m, len(reg.Layers) > 1, goos, goarch)
 			return nil
 		},
 	}
@@ -45,12 +45,19 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 	return cmd
 }
 
-func printModule(w io.Writer, m *registry.Module, goos, goarch string) {
+func printModule(w io.Writer, m *registry.Module, layered bool, goos, goarch string) {
 	fmt.Fprintf(w, "%s", m.Name)
 	if m.Description != "" {
 		fmt.Fprintf(w, ": %s", m.Description)
 	}
 	fmt.Fprintln(w)
+	if layered {
+		fmt.Fprintf(w, "Layer: %s", m.Layer)
+		if len(m.Overrides) > 0 {
+			fmt.Fprintf(w, " (overrides the module in %s)", strings.Join(m.Overrides, ", "))
+		}
+		fmt.Fprintln(w)
+	}
 
 	plats := "all"
 	if len(m.Platforms) > 0 {

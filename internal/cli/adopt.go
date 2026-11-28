@@ -93,7 +93,7 @@ func runAdopt(cmd *cobra.Command, opts *rootOptions, args []string, module strin
 		if err != nil {
 			return err
 		}
-		if err := install.CheckAdoptable(p, st, facts.Home, reg.Root, cfgDir); err != nil {
+		if err := install.CheckAdoptable(p, st, facts.Home, append(reg.Roots(), cfgDir)...); err != nil {
 			return err
 		}
 		paths = append(paths, p)
@@ -129,9 +129,11 @@ func runAdopt(cmd *cobra.Command, opts *rootOptions, args []string, module strin
 		})
 	}
 
-	moduleDir := filepath.Join(reg.Root, module)
+	// A new module goes into the top layer; files added to a module go
+	// where it is, whichever layer that is.
+	moduleDir, moduleRoot := filepath.Join(reg.Root, module), reg.Root
 	if isExisting {
-		moduleDir = existing.Dir
+		moduleDir, moduleRoot = existing.Dir, existing.Root
 	}
 	if dryRun {
 		fmt.Fprintln(out, "Dry run: nothing is changed.")
@@ -159,7 +161,7 @@ func runAdopt(cmd *cobra.Command, opts *rootOptions, args []string, module strin
 	if err != nil {
 		return err
 	}
-	ap, err := planAdopt(cmd, reg.Root, module, cfg, st, facts, goos)
+	ap, err := planAdopt(cmd, opts, module, cfg, st, facts, goos)
 	if err != nil {
 		return undoAdopt(added, err)
 	}
@@ -203,7 +205,7 @@ func runAdopt(cmd *cobra.Command, opts *rootOptions, args []string, module strin
 	})
 	warnFallback(errOut, plan, ap.linkErr, true)
 	printSkipped(out, added.Skipped, facts.Home)
-	if _, err := os.Stat(filepath.Join(reg.Root, ".git")); err == nil {
+	if _, err := os.Stat(filepath.Join(moduleRoot, ".git")); err == nil {
 		fmt.Fprintf(out, "\nThe registry is a git repository: commit and push the new files in %s to keep them.\n", tilde(added.Dir, facts.Home))
 	}
 	return nil
@@ -219,8 +221,8 @@ type adoptPlan struct {
 
 // planAdopt loads the registry again, with the adopted files, and plans
 // installing the module they were added to.
-func planAdopt(cmd *cobra.Command, root, module string, cfg *config.Config, st *config.State, facts render.Facts, goos string) (*adoptPlan, error) {
-	reg, err := registry.Load(root)
+func planAdopt(cmd *cobra.Command, opts *rootOptions, module string, cfg *config.Config, st *config.State, facts render.Facts, goos string) (*adoptPlan, error) {
+	reg, err := opts.loadRegistry()
 	if err != nil {
 		return nil, err
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -86,16 +87,28 @@ empty), then uses it.`,
 			for _, p := range empty {
 				fmt.Fprintf(cmd.ErrOrStderr(), "warning: submodule %s is empty; modules inside it are missing (run `git submodule update --init --recursive` in %s)\n", p, ref.Path)
 			}
-			reg, err := registry.Load(ref.Path)
+			// The layers added on top must still work with the new base.
+			roots := []string{ref.Path}
+			for _, l := range cfg.Layers {
+				roots = append(roots, l.Path)
+			}
+			reg, err := registry.LoadLayers(roots)
 			if err != nil {
 				return err
 			}
-			cfg.Registry = ref // keep the installed modules and their answers
+			base := reg
+			if len(reg.Layers) > 0 {
+				base = reg.Layers[0]
+			}
+			cfg.Registry = ref // keep the layers, the installed modules and their answers
 			if err := config.Save(cfg); err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Using registry %q from %s (%d modules).\n",
-				reg.Name, ref.Path, len(reg.Modules))
+				base.Name, ref.Path, len(base.Modules))
+			if len(cfg.Layers) > 0 {
+				fmt.Fprintf(cmd.OutOrStdout(), "Layers on top of it: %s.\n", strings.Join(layerNames(cfg.Layers), ", "))
+			}
 			if scaffold {
 				printScaffoldNextSteps(cmd, ref.Path)
 			}

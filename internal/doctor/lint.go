@@ -32,9 +32,12 @@ type Group struct {
 //   - file entries with no dest for a platform the module supports, and
 //     entries whose when.os leaves no platform to install on (warnings)
 //
-// Finding paths are relative to root, with slashes.
-func Lint(root string) ([]Group, error) {
-	reg, err := registry.Load(root)
+// Finding paths are relative to root, with slashes. Several roots are
+// stacked as layers (see registry.LoadLayers), and only the modules that
+// win are checked, each against its own layer, with its group named
+// "module (layer)".
+func Lint(roots ...string) ([]Group, error) {
+	reg, err := registry.LoadLayers(roots)
 	var invalid *registry.ValidationError
 	if errors.As(err, &invalid) {
 		g := Group{Name: "registry"}
@@ -48,7 +51,12 @@ func Lint(root string) ([]Group, error) {
 	}
 	var out []Group
 	for _, name := range reg.ModuleNames() {
-		out = append(out, Group{Name: name, Findings: lintModule(reg.Root, reg.Modules[name])})
+		m := reg.Modules[name]
+		g := Group{Name: name, Findings: lintModule(m.Root, m)}
+		if len(reg.Layers) > 1 {
+			g.Name += " (" + m.Layer + ")"
+		}
+		out = append(out, g)
 	}
 	return out, nil
 }

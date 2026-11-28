@@ -10,6 +10,7 @@ import (
 
 	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/install"
+	"github.com/capitnflam/flamconf/internal/registry"
 )
 
 func newSaveCmd(opts *rootOptions) *cobra.Command {
@@ -139,8 +140,10 @@ func runSave(cmd *cobra.Command, opts *rootOptions, args []string, dryRun, force
 		fmt.Fprintf(out, "\nRun `flamconf install` to link %s again.\n", count(len(relink), "replaced file", "replaced files"))
 	}
 	if len(saved) > 0 && !dryRun {
-		if _, err := os.Stat(filepath.Join(reg.Root, ".git")); err == nil {
-			fmt.Fprintf(out, "\nThe registry is a git repository: commit and push the changes in %s to keep them.\n", tilde(reg.Root, home))
+		for _, root := range savedRoots(reg, saved) {
+			if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
+				fmt.Fprintf(out, "\nThe registry is a git repository: commit and push the changes in %s to keep them.\n", tilde(root, home))
+			}
 		}
 	}
 	switch {
@@ -160,4 +163,22 @@ func printSaved(w io.Writer, changes []install.Change, home string) {
 		}
 		fmt.Fprintf(w, "  %s -> %s%s\n", tilde(c.Dest, home), tilde(c.Src, home), note)
 	}
+}
+
+// savedRoots returns the registry folders, of the layers if there are
+// several, that the saved changes went to, bottom layer first.
+func savedRoots(reg *registry.Registry, saved []install.Change) []string {
+	touched := map[string]bool{}
+	for _, c := range saved {
+		if m, ok := reg.Modules[c.Module]; ok {
+			touched[m.Root] = true
+		}
+	}
+	var roots []string
+	for _, root := range reg.Roots() {
+		if touched[root] {
+			roots = append(roots, root)
+		}
+	}
+	return roots
 }
