@@ -81,9 +81,6 @@ func cloneRegistry(cmd *cobra.Command, url string, force bool) (string, error) {
 		if !force {
 			return "", fmt.Errorf("a registry is already cloned at %s; pass --force to replace it", dest)
 		}
-		if err := os.RemoveAll(dest); err != nil {
-			return "", err
-		}
 	}
 	if err := registry.Clone(url, dest, cmd.ErrOrStderr()); err != nil {
 		return "", err

@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,5 +104,40 @@ func TestPullRefusesToOverwriteLocalEdits(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(clone, "a", "x")); string(b) != "mine\n" {
 		t.Errorf("local edit lost: a/x = %q", b)
+	}
+}
+
+func TestClone(t *testing.T) {
+	upstream, _ := newClone(t)
+	dest := filepath.Join(t.TempDir(), "flamconf", "registry")
+	if err := Clone(upstream, dest, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "registry.yaml")); err != nil {
+		t.Errorf("clone is missing files: %v", err)
+	}
+
+	// Replacing it with a clone that fails keeps the old clone.
+	if err := Clone(filepath.Join(t.TempDir(), "missing"), dest, io.Discard); err == nil {
+		t.Fatal("expected an error for a repo that doesn't exist")
+	}
+	if _, err := os.Stat(filepath.Join(dest, "registry.yaml")); err != nil {
+		t.Errorf("a failed clone must keep the old one: %v", err)
+	}
+	entries, err := os.ReadDir(filepath.Dir(dest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("a failed clone left files behind: %v", entries)
+	}
+
+	// Replacing it with one that works swaps it.
+	commitFiles(t, upstream, "add b", map[string]string{"b/y": "y\n"})
+	if err := Clone(upstream, dest, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "b", "y")); err != nil {
+		t.Errorf("replaced clone should have the new commit: %v", err)
 	}
 }

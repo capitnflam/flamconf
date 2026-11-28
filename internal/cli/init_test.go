@@ -81,6 +81,17 @@ func TestInitClonesGitRegistry(t *testing.T) {
 	if _, err := run(t, "init", "--force", url); err != nil {
 		t.Errorf("init --force: %v", err)
 	}
+
+	// A replacement that can't be cloned keeps the clone and the config.
+	if _, err := run(t, "init", "--force", fileURL(filepath.Join(t.TempDir(), "missing"))); err == nil {
+		t.Fatal("expected an error cloning a repo that doesn't exist")
+	}
+	if _, err := os.Stat(filepath.Join(cfg.Registry.Path, "registry.yaml")); err != nil {
+		t.Errorf("failed init --force must keep the old clone: %v", err)
+	}
+	if out, err := run(t, "list"); err != nil || !strings.Contains(out, "nvim") {
+		t.Errorf("list after failed init --force: %v\n%s", err, out)
+	}
 }
 
 func TestInitWarnsAboutEmptySubmodule(t *testing.T) {

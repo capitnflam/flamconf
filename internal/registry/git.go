@@ -10,18 +10,33 @@ import (
 	"strings"
 )
 
-// Clone clones the git repository at url, with its submodules, into dest,
-// which must not exist. Git's progress goes to progress.
+// Clone clones the git repository at url, with its submodules, into dest.
+// Git's progress goes to progress.
+//
+// A dest that already exists is replaced only once the new clone is
+// complete: installed links point into it, so a failed clone leaves the old
+// one as it was.
 func Clone(url, dest string, progress io.Writer) error {
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	parent := filepath.Dir(dest)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	git := exec.Command("git", "clone", "--recurse-submodules", "--", url, dest)
+	// Clone next to dest, so the final rename stays on one filesystem.
+	tmp, err := os.MkdirTemp(parent, filepath.Base(dest)+".new-*")
+	if err != nil {
+		return err
+	}
+	git := exec.Command("git", "clone", "--recurse-submodules", "--", url, tmp)
 	git.Stdout, git.Stderr = progress, progress
 	if err := git.Run(); err != nil {
+		_ = os.RemoveAll(tmp)
 		return fmt.Errorf("cloning %s: %w (is it a folder that exists, or a git URL?)", url, err)
 	}
-	return nil
+	if err := os.RemoveAll(dest); err != nil {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("replacing the clone at %s: %w", dest, err)
+	}
+	return os.Rename(tmp, dest)
 }
 
 // Commit is one commit pulled into a registry clone.
