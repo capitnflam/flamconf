@@ -167,6 +167,9 @@ func printStatus(w io.Writer, reports []moduleReport, home string) {
 				}
 				note += h
 			}
+			if (f.State == install.Edited || f.State == install.Replaced) && !f.Template {
+				note += "; `flamconf save` keeps your changes"
+			}
 			fmt.Fprintf(w, "%s (%s)\n", line, note)
 		}
 	}

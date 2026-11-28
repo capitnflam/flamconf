@@ -155,7 +155,9 @@ git
 
 A file that isn't a template is linked straight to the registry, so editing
 the installed file edits the registry clone: commit and push from there
-(`~/.config/flamconf/registry` on Linux).
+(`~/.config/flamconf/registry` on Linux). Edits to a file installed as a
+copy stay on this machine until `flamconf save` copies them into the
+registry; see [`save`](commands.md#save).
 
 Already have configs on this machine? `flamconf adopt ~/.vimrc` copies a
 file (or folder) into a new module of the registry and links it back, so
