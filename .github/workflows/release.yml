@@ -28,10 +28,15 @@ jobs:
   release:
     needs: test
     runs-on: ubuntu-latest
+    # PACKAGES_DEPLOY_KEY is a secret of this environment, which only v* tags
+    # may deploy to (Settings > Environments > release), so no other branch's
+    # workflow can read the key that pushes to main.
+    environment: release
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0 # goreleaser needs the tags and history for the changelog
+          persist-credentials: false # goreleaser gets its tokens through env
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
