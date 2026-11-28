@@ -52,7 +52,8 @@ their GitHub URL, since relative links out of `docs/` break on the site.
   prints for the user to run. flamconf never executes them.
 - `dest` and `run` take a single string or a map keyed by `linux`, `darwin`,
   `windows` (Go's `runtime.GOOS` names). A platform missing from the map skips
-  that entry on that platform.
+  that entry on that platform. A file entry's `when: {os, arch}` limits it to
+  matching machines (Go's `GOOS`/`GOARCH` names).
 - **Secrets** (decided by the user, 2026-11-27): templates call
   `{{ secret "name" }}`, looked up in `FLAMCONF_SECRET_<NAME>`, then the
   private `secrets.yaml` in the config folder, then an optional
@@ -66,10 +67,10 @@ their GitHub URL, since relative links out of `docs/` break on the site.
 cmd/flamconf/        main package, thin entry point, and the end-to-end tests (testdata/script)
 internal/cli/        cobra commands, one file per command (+ _test.go)
 internal/config/     machine config, install state and flamconf's folders (registry clone, rendered templates, backups)
-internal/registry/   loading and validating registry.yaml and module.yaml, scaffolding new registries, adding adopted files
+internal/registry/   loading and validating registry.yaml and module.yaml, platform helpers, git clones and submodules, scaffolding new registries (scaffold/), adding adopted files
 internal/render/     filling templates and dest paths with machine facts and variables
 internal/secrets/    looking up template secrets (env, secrets file, command)
-internal/install/    planning and applying installs, tracking installed files, status
+internal/install/    planning and applying installs, resolving variables, tracking installed files, status, adopt, save
 internal/backup/     keeping files moved out of the way, and putting them back
 internal/diff/       unified diffs of text, for `flamconf diff`
 internal/doctor/     turning status and missing tools into findings, for `flamconf doctor`, and linting registries, for `flamconf lint`
@@ -78,6 +79,8 @@ internal/watch/      reporting changes to the registry folders (every layer), de
 examples/registry/   a complete example registry, used by tests
 docs/                user documentation, linked from the README
 scripts/sandbox/     Docker image for trying flamconf by hand (scripts/sandbox.sh)
+scripts/completions.sh  shell completions for the release archives (run by GoReleaser)
+Casks/, bucket/      Homebrew cask and Scoop manifest, written by each release: don't edit by hand
 ```
 
 Keep packages under `internal/`. Put logic in the domain packages and keep
@@ -96,11 +99,15 @@ scripts/sandbox.sh    # try it by hand in a throwaway Docker container
 
 CI (`.github/workflows/ci.yml`) runs vet, tests and a build on Linux, macOS
 and Windows, plus a gofmt check on Linux and a GoReleaser snapshot build of
-every release binary (`.goreleaser.yaml`). `.github/workflows/docs.yml` builds
+every release binary (`.goreleaser.yaml`); its end-to-end tests fail rather
+than skip when symlinks are unavailable. `.github/workflows/docs.yml` builds
 the docs site strictly (broken links fail) and deploys it to GitHub Pages
-from main. Pushing a `v*` tag runs
-`.github/workflows/release.yml`, which publishes the release. Run `gofmt -w`
-on files you touch and make sure `go vet ./...` and `go test ./...` pass before committing.
+from main. Pushing a `v*` tag runs `.github/workflows/release.yml`, which
+publishes the release and commits the updated `Casks/` and `bucket/` to main.
+Only the user pushes tags.
+
+Before committing, run `gofmt -w` on files you touch and make sure
+`go vet ./...` and `go test ./...` pass.
 
 Every action the workflows use is pinned in `.github/workflows/actions.lock`,
 made by the `gh-actions-lock` extension and checked by
@@ -119,16 +126,19 @@ lock in its own PRs when it bumps an action.
   installed files link to in a cache folder: the OS or the user may clear it.
 - Don't assume `\n` line endings in input or shell features in output; the
   repo stores text with LF (`.gitattributes`).
-- Branch on `runtime.GOOS` only through the platform helpers in
-  `internal/registry`, so commands can be previewed for another OS with
-  `--os`.
+- Read `runtime.GOOS`/`runtime.GOARCH` only in `internal/cli` (as flag
+  defaults, or for checks on the real machine) and pass `goos`/`goarch` down;
+  domain packages take them as parameters and use the platform helpers in
+  `internal/registry`, so commands can be previewed with `--os` (and `--arch`
+  for `show`).
 
 ## Tests
 
 - Every behaviour change comes with tests. Use table-driven tests where it fits.
 - Tests must not touch the real home or config folders. In CLI tests, call
-  `isolate(t)` (sets `FLAMCONF_CONFIG_DIR` to a temp dir) and use
-  `t.TempDir()` for any destination.
+  `isolate(t)` (sets `FLAMCONF_CONFIG_DIR` to a temp dir), or `isolateHome(t)`
+  when `~` destinations are installed, and use `t.TempDir()` for any other
+  destination.
 - Tests must pass on all three OSes; avoid hard-coded separators and
   Unix-only permissions assumptions.
 - End-to-end scenarios in `cmd/flamconf/testdata/script/*.txtar` run the
