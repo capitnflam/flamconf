@@ -89,15 +89,33 @@ type Data struct {
 // SecretFunc returns the value of the named secret.
 type SecretFunc func(name string) (string, error)
 
+// SecretEnvPrefix starts the environment variables that hold secrets (see
+// package secrets). env refuses them: a secret is read with secret, so the
+// file holding it is kept private.
+const SecretEnvPrefix = "FLAMCONF_SECRET_"
+
+// envValue reads the environment variable name for env, refusing the
+// variables that hold secrets. Windows names ignore case, so the check does.
+func envValue(name string) (string, error) {
+	if strings.HasPrefix(strings.ToUpper(name), SecretEnvPrefix) {
+		return "", fmt.Errorf("env %q: %s* variables hold secrets, read them with {{ secret \"name\" }}", name, SecretEnvPrefix)
+	}
+	return os.Getenv(name), nil
+}
+
 var funcs = template.FuncMap{
-	"env": os.Getenv,
+	"env": envValue,
 }
 
 // destFuncs is funcs with a strict env: in a destination, an unset variable
 // would silently turn "{{ env "X" }}/nvim" into "/nvim".
 var destFuncs = template.FuncMap{
 	"env": func(name string) (string, error) {
-		if v := os.Getenv(name); v != "" {
+		v, err := envValue(name)
+		if err != nil {
+			return "", err
+		}
+		if v != "" {
 			return v, nil
 		}
 		return "", fmt.Errorf("environment variable %s is not set", name)
