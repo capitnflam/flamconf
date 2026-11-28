@@ -232,8 +232,9 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 const backupUsage = "move files that are in the way into flamconf's backups folder (see flamconf restore)"
 
 // completeProfiles completes --profile with the profiles of the --file
-// given so far.
-func completeProfiles(cmd *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+// given so far. After a comma, it completes the next profile of the list,
+// leaving out the ones already named.
+func completeProfiles(cmd *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	file, _ := cmd.Flags().GetString("file")
 	if file == "" {
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -242,7 +243,26 @@ func completeProfiles(cmd *cobra.Command, _ []string, _ string) ([]string, cobra
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
-	return f.ProfileNames(), cobra.ShellCompDirectiveNoFileComp
+	named := map[string]bool{}
+	if done, err := cmd.Flags().GetStringSlice("profile"); err == nil {
+		for _, n := range done {
+			named[n] = true
+		}
+	}
+	prefix := ""
+	if i := strings.LastIndex(toComplete, ","); i >= 0 {
+		prefix = toComplete[:i+1]
+		for _, n := range strings.Split(toComplete[:i], ",") {
+			named[n] = true
+		}
+	}
+	var names []string
+	for _, n := range f.ProfileNames() {
+		if !named[n] {
+			names = append(names, prefix+n)
+		}
+	}
+	return names, cobra.ShellCompDirectiveNoFileComp
 }
 
 // parseSets reads --set module.variable=value flags. Each must name a
