@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rogpeppe/go-internal/testscript"
 
@@ -46,8 +48,9 @@ func TestScripts(t *testing.T) {
 		Setup:               setup,
 		Condition:           condition,
 		Cmds: map[string]func(ts *testscript.TestScript, neg bool, args []string){
-			"islink": cmdIsLink,
-			"isfile": cmdIsFile,
+			"islink":  cmdIsLink,
+			"isfile":  cmdIsFile,
+			"waitfor": cmdWaitFor,
 		},
 	})
 }
@@ -148,6 +151,29 @@ func cmdIsFile(ts *testscript.TestScript, neg bool, args []string) {
 		ts.Fatalf("%s is a regular file", args[0])
 	case !neg && !isFile:
 		ts.Fatalf("%s is not a regular file (%v)", args[0], describe(fi, err))
+	}
+}
+
+// cmdWaitFor waits until the file at path matches the regular expression,
+// failing after 30 seconds: waitfor path regexp. It is for checking what a
+// command running in the background (such as watch) does.
+func cmdWaitFor(ts *testscript.TestScript, neg bool, args []string) {
+	if neg || len(args) != 2 {
+		ts.Fatalf("usage: waitfor path regexp")
+	}
+	re, err := regexp.Compile("(?m)" + args[1])
+	ts.Check(err)
+	path := ts.MkAbs(args[0])
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		b, err := os.ReadFile(path)
+		if err == nil && re.Match(b) {
+			return
+		}
+		if time.Now().After(deadline) {
+			ts.Fatalf("%s never matched %q (now %q, %v)", args[0], args[1], b, err)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 

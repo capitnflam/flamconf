@@ -27,6 +27,10 @@ Besides testscript's own commands (`exec`, `stdout`, `cmp`, `exists`, ...):
 
 - `islink path [target]`: `path` is a symlink, pointing to `target` if given.
 - `isfile path`: `path` is a regular file, not a link.
+- `waitfor path regexp`: wait (up to 30 seconds) until the file at `path`
+  matches `regexp`, to check what a command started in the background with
+  `&` does, such as `flamconf watch`. Stop it with `kill`, then `wait` for
+  its output.
 - `[symlinks]`: true where symlinks can be created (on Windows, only with
   Developer Mode or an elevated shell). Scenarios that check links start with
   `[!symlinks] skip`. With `FLAMCONF_E2E_REQUIRE_SYMLINKS=1` set, as in CI,

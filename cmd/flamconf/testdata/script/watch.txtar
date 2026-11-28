@@ -1,0 +1,75 @@
+# watch installs the modules again as the registry changes: templates are
+# rendered again and copies updated, but a copy edited since install is left
+# alone.
+
+exec flamconf init registry
+exec flamconf install app
+grep 'color = blue v1' home/.app.conf
+
+# Changed before watch starts: its first round catches up, which also shows
+# it is watching.
+cp want/app-v2.tmpl registry/app/app.conf.tmpl
+! exec flamconf watch --debounce 100ms &
+waitfor home/.app.conf 'color = blue v2'
+
+# The user edits the installed copy of edited.conf, then edited.conf and
+# the template change in the registry.
+cp want/mine home/.edited.conf
+cp want/edited-v2 registry/app/edited.conf
+cp want/app-v3.tmpl registry/app/app.conf.tmpl
+waitfor home/.app.conf 'color = blue v3'
+grep 'mine' home/.edited.conf
+
+# A new file in a copied folder is installed too.
+mkdir registry/app/conf.d/sub
+cp want/new registry/app/conf.d/sub/new.conf
+waitfor home/.config/app/sub/new.conf 'new'
+
+kill
+wait
+stdout 'Watching '
+stdout 'updated'
+stdout 'Left alone'
+stdout 'edited since'
+
+# status agrees that only the edited copy differs.
+exec flamconf status
+stdout 'edited'
+! stdout 'missing|out of date'
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+variables:
+  color: {prompt: Color, default: blue}
+files:
+  - src: app.conf.tmpl
+    dest: ~/.app.conf
+  - src: copied.conf
+    dest: ~/.copied.conf
+    install: copy
+  - src: edited.conf
+    dest: ~/.edited.conf
+    install: copy
+  - src: conf.d/
+    dest: ~/.config/app
+    install: copy
+-- registry/app/app.conf.tmpl --
+color = {{ .Vars.color }} v1
+-- registry/app/copied.conf --
+copied v1
+-- registry/app/edited.conf --
+edited v1
+-- registry/app/conf.d/a.conf --
+a
+-- want/app-v2.tmpl --
+color = {{ .Vars.color }} v2
+-- want/app-v3.tmpl --
+color = {{ .Vars.color }} v3
+-- want/edited-v2 --
+edited v2
+-- want/mine --
+mine
+-- want/new --
+new
