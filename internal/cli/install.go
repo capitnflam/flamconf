@@ -304,6 +304,12 @@ var verbs = map[install.Kind][2]string{
 }
 
 func printPlan(w io.Writer, plan *install.Plan, home string, done bool) {
+	printPlanAdopting(w, plan, home, done, nil)
+}
+
+// printPlanAdopting prints a plan, showing the destinations adopted reports
+// as adopted rather than replaced.
+func printPlanAdopting(w io.Writer, plan *install.Plan, home string, done bool, adopted func(dest string) bool) {
 	tense := 0
 	if done {
 		tense = 1
@@ -314,7 +320,12 @@ func printPlan(w io.Writer, plan *install.Plan, home string, done bool) {
 			module = a.Module
 			fmt.Fprintln(w, module)
 		}
-		line := fmt.Sprintf("  %-9s %s", verbs[a.Kind][tense], tilde(a.Dest, home))
+		verb := verbs[a.Kind][tense]
+		isAdopted := adopted != nil && adopted(a.Dest) && (a.Kind == install.Adopt || a.Kind == install.Unchanged)
+		if isAdopted {
+			verb = [2]string{"adopt", "adopted"}[tense]
+		}
+		line := fmt.Sprintf("  %-9s %s", verb, tilde(a.Dest, home))
 		switch {
 		case a.Kind == install.Skip:
 			line += " (already there; yours, not managed)"
@@ -331,10 +342,11 @@ func printPlan(w io.Writer, plan *install.Plan, home string, done bool) {
 		default:
 			line += " (copy)"
 		}
-		switch a.Kind {
-		case install.Adopt:
+		switch {
+		case isAdopted:
+		case a.Kind == install.Adopt:
 			line += " [had the same content]"
-		case install.Replace:
+		case a.Kind == install.Replace:
 			if done {
 				line += " [old one backed up]"
 			} else {
