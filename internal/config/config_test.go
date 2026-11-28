@@ -18,6 +18,7 @@ func TestFoldersLiveUnderConfigDir(t *testing.T) {
 		{"Dir", Dir, root},
 		{"RegistryCloneDir", RegistryCloneDir, filepath.Join(root, "registry")},
 		{"RenderedDir", RenderedDir, filepath.Join(root, "rendered")},
+		{"BackupsDir", BackupsDir, filepath.Join(root, "backups")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := tc.get()

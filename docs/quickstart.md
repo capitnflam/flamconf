@@ -107,8 +107,8 @@ without being asked, or change it later, use
 `flamconf install git --set git.email=me@example.com`.
 
 If `~/.gitconfig` already existed, flamconf would have stopped and changed
-nothing. Look at your file, then pass `--backup` to have flamconf move it to
-`~/.gitconfig.flamconf-bak` and install anyway.
+nothing. Look at your file, then pass `--backup` to have flamconf move it into
+its backups folder and install anyway.
 
 ## 4. Check it
 

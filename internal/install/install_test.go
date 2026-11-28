@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/capitnflam/flamconf/internal/backup"
 	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/registry"
 	"github.com/capitnflam/flamconf/internal/render"
@@ -21,6 +22,7 @@ type env struct {
 	st       *config.State
 	vars     map[string]any
 	backup   bool
+	backups  string
 }
 
 const demoModule = `name: demo
@@ -49,6 +51,7 @@ func newEnv(t *testing.T, module string) *env {
 		reg:      t.TempDir(),
 		home:     t.TempDir(),
 		rendered: filepath.Join(t.TempDir(), "rendered"),
+		backups:  filepath.Join(t.TempDir(), "backups"),
 		st:       &config.State{Modules: map[string][]config.InstalledFile{}},
 		vars:     map[string]any{"editor": "nvim"},
 	}
@@ -77,7 +80,7 @@ func requireSymlinks(t *testing.T) {
 }
 
 func (e *env) opts() Options {
-	return Options{GOOS: "linux", RenderedDir: e.rendered, Backup: e.backup}
+	return Options{GOOS: "linux", RenderedDir: e.rendered, Backup: e.backup, BackupsDir: e.backups}
 }
 
 func (e *env) modules(names ...string) []Module {
@@ -231,17 +234,42 @@ func TestConflictAndBackup(t *testing.T) {
 	if k := kinds(p)[e.path(".demorc")]; k != Replace {
 		t.Errorf("kind = %v, want Replace", k)
 	}
-	if got, _ := os.ReadFile(e.path(".demorc" + BackupSuffix)); string(got) != "mine\n" {
-		t.Errorf("backup = %q", got)
-	}
+	first := checkBackup(t, e, p, ".demorc", "mine\n")
 
-	// A second backup would overwrite the first: refuse.
+	// Backing up the same path again keeps both.
 	os.Remove(e.path(".demorc"))
 	writeFiles(t, e.home, map[string]string{".demorc": "mine again\n"})
-	p = e.plan("demo")
-	if len(p.Conflicts) != 1 || !strings.Contains(p.Conflicts[0].Reason, "already exists") {
-		t.Errorf("conflicts = %+v", p.Conflicts)
+	p = e.install("demo")
+	if p.BackupID == first {
+		t.Errorf("second backup reused %s", first)
 	}
+	checkBackup(t, e, p, ".demorc", "mine again\n")
+	if all, _ := backup.List(e.backups); len(all) != 2 {
+		t.Errorf("backups = %d, want 2", len(all))
+	}
+}
+
+// checkBackup makes sure the plan backed up home's rel, holding want, and
+// returns the backup's ID.
+func checkBackup(t *testing.T, e *env, p *Plan, rel, want string) string {
+	t.Helper()
+	b, err := backup.Open(e.backups, p.BackupID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, ok := b.Find(e.path(rel))
+	if !ok || entry.Module != "demo" {
+		t.Fatalf("backup %s entries = %+v", b.ID, b.Entries)
+	}
+	if got, _ := os.ReadFile(b.Path(entry)); string(got) != want {
+		t.Errorf("backup holds %q, want %q", got, want)
+	}
+	for _, a := range p.Actions {
+		if a.Dest == e.path(rel) && a.Backup != b.Path(entry) {
+			t.Errorf("action Backup = %q, want %q", a.Backup, b.Path(entry))
+		}
+	}
+	return b.ID
 }
 
 func TestAdoptIdenticalFile(t *testing.T) {

@@ -1,9 +1,14 @@
 package cli
 
 import (
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/capitnflam/flamconf/internal/backup"
+	"github.com/capitnflam/flamconf/internal/config"
 )
 
 // complete runs cobra's hidden completion command and returns the
@@ -42,6 +47,7 @@ func TestCompletion(t *testing.T) {
 		{"doctor", []string{"--registry", exampleRegistry, "doctor", "nv"}, []string{"nvim"}},
 		{"no registry", []string{"show", ""}, nil},
 		{"nothing installed", []string{"uninstall", ""}, nil},
+		{"no backups", []string{"restore", ""}, nil},
 		{"os flag", []string{"list", "--os", ""}, []string{"linux", "darwin", "windows"}},
 		{"profile flag", []string{"install", "--file", exampleInstallFile, "--profile", ""}, []string{"work"}},
 		{"profile flag without file", []string{"install", "--profile", ""}, nil},
@@ -65,6 +71,29 @@ func TestCompletionInstalledModules(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	if got, want := complete(t, "uninstall", "nvim", ""), []string{"git"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestCompletionBackups(t *testing.T) {
+	isolate(t)
+	root, err := config.BackupsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	writeFiles(t, home, map[string]string{"a": "a\n", "b": "b\n"})
+	b := backup.New(root, time.Date(2026, 11, 28, 15, 4, 5, 0, time.UTC))
+	for _, f := range []string{"a", "b"} {
+		if _, err := b.Save(filepath.Join(home, f), "m"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := complete(t, "restore", ""), []string{"latest", b.ID}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	a := filepath.Join(home, "a")
+	if got, want := complete(t, "restore", b.ID, a, ""), []string{filepath.Join(home, "b")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

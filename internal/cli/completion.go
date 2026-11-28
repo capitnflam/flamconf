@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/capitnflam/flamconf/internal/backup"
 	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/registry"
 )
@@ -56,6 +58,35 @@ func completeInstalledModules(_ *cobra.Command, args []string, toComplete string
 	}
 	sort.Strings(names)
 	return filterNames(names, args, toComplete), cobra.ShellCompDirectiveNoFileComp
+}
+
+// completeBackups completes restore's arguments: a backup's ID (or
+// "latest"), then the files in that backup not yet named.
+func completeBackups(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	root, err := config.BackupsDir()
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	if len(args) == 0 {
+		all, err := backup.List(root)
+		if err != nil || len(all) == 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		names := []string{backup.Latest + "\tthe newest backup"}
+		for i := len(all) - 1; i >= 0; i-- {
+			names = append(names, fmt.Sprintf("%s\t%d file(s)", all[i].ID, len(all[i].Entries)))
+		}
+		return filterNames(names, nil, toComplete), cobra.ShellCompDirectiveNoFileComp
+	}
+	b, err := backup.Open(root, args[0])
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	var names []string
+	for _, e := range b.Entries {
+		names = append(names, e.Dest)
+	}
+	return filterNames(names, args[1:], toComplete), cobra.ShellCompDirectiveNoFileComp
 }
 
 // completeOS completes the --os flag with the platform names.
