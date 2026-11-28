@@ -41,12 +41,12 @@ type Options struct {
 	Error func(error)
 }
 
-// Run watches the tree under root until ctx is done, calling opts.Changed
-// with what changed. Folders named .git are left out: their changes are
+// Run watches the trees under roots until ctx is done, calling opts.Changed
+// with what changed in any of them. Folders named .git are left out: their changes are
 // git's bookkeeping, and the files they check out show up where they land.
 // Only changes of content, names and existence are reported, not of
 // permissions or times alone.
-func Run(ctx context.Context, root string, opts Options) error {
+func Run(ctx context.Context, roots []string, opts Options) error {
 	if opts.Debounce <= 0 {
 		opts.Debounce = DefaultDebounce
 	}
@@ -64,15 +64,20 @@ func Run(ctx context.Context, root string, opts Options) error {
 	}
 	defer w.Close()
 
-	info, err := os.Stat(root)
-	if err != nil {
-		return err
+	if len(roots) == 0 {
+		return errors.New("no folder to watch")
 	}
-	if !info.IsDir() {
-		return errors.New(root + " is not a folder")
-	}
-	if err := addTree(w, root, nil); err != nil {
-		return err
+	for _, root := range roots {
+		info, err := os.Stat(root)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return errors.New(root + " is not a folder")
+		}
+		if err := addTree(w, root, nil); err != nil {
+			return err
+		}
 	}
 	if opts.Ready != nil {
 		opts.Ready()
@@ -116,7 +121,7 @@ func Run(ctx context.Context, root string, opts Options) error {
 			if !ok {
 				return nil
 			}
-			if ignored(root, ev.Name) || ev.Op == fsnotify.Chmod {
+			if ignored(roots, ev.Name) || ev.Op == fsnotify.Chmod {
 				continue
 			}
 			pending[ev.Name] = true
@@ -132,7 +137,7 @@ func Run(ctx context.Context, root string, opts Options) error {
 		case a := <-addedc:
 			report(a.err)
 			for f := range a.files {
-				if !ignored(root, f) {
+				if !ignored(roots, f) {
 					pending[f] = true
 				}
 			}
@@ -179,15 +184,17 @@ func addTree(w *fsnotify.Watcher, dir string, found map[string]bool) error {
 	})
 }
 
-// ignored reports whether path is inside a .git folder under root.
-func ignored(root, path string) bool {
-	rel, err := filepath.Rel(root, path)
-	if err != nil {
-		return false
-	}
-	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
-		if part == ".git" {
-			return true
+// ignored reports whether path is inside a .git folder under one of roots.
+func ignored(roots []string, path string) bool {
+	for _, root := range roots {
+		rel, err := filepath.Rel(root, path)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue
+		}
+		for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
+			if part == ".git" {
+				return true
+			}
 		}
 	}
 	return false

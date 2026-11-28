@@ -158,3 +158,32 @@ func TestWatchErrors(t *testing.T) {
 		t.Error("expected an error for --debounce 0s")
 	}
 }
+
+func TestWatchLayers(t *testing.T) {
+	home := isolateHome(t)
+	team, personal := t.TempDir(), t.TempDir()
+	writeFiles(t, team, map[string]string{
+		"registry.yaml":    "name: team\n",
+		"base/module.yaml": "name: base\nfiles: [{src: base.conf, dest: ~/.base.conf, install: copy}]\n",
+		"base/base.conf":   "base v1\n",
+	})
+	writeFiles(t, personal, map[string]string{
+		"registry.yaml":       "name: personal\n",
+		"mine/module.yaml":    "name: mine\nrequires: [base]\nfiles: [{src: mine.conf.tmpl, dest: ~/.mine.conf, install: copy}]\n",
+		"mine/mine.conf.tmpl": "mine v1 on {{ .OS }}\n",
+	})
+	layers := []string{"--registry", team, "--registry", personal}
+	if out, err := run(t, append(layers, "install", "mine")...); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	out := startWatch(t, layers...)
+	if !strings.Contains(out.String(), team) || !strings.Contains(out.String(), personal) {
+		t.Errorf("should say it watches both layers:\n%s", out)
+	}
+	// A change in the bottom layer, then in the top one.
+	writeFiles(t, team, map[string]string{"base/base.conf": "base v2\n"})
+	eventually(t, fileHolds(filepath.Join(home, ".base.conf"), "base v2\n"), "the bottom layer's copy to update", out)
+	writeFiles(t, personal, map[string]string{"mine/mine.conf.tmpl": "mine v2\n"})
+	eventually(t, fileHolds(filepath.Join(home, ".mine.conf"), "mine v2\n"), "the top layer's template to render again", out)
+}

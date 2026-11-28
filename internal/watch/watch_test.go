@@ -9,16 +9,16 @@ import (
 	"time"
 )
 
-// start runs Run on root and returns the batches of changes it reports.
+// start runs Run on roots and returns the batches of changes it reports.
 // Run is stopped, and has returned, when the test ends.
-func start(t *testing.T, root string) <-chan []string {
+func start(t *testing.T, roots ...string) <-chan []string {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan struct{})
 	changes := make(chan []string, 16)
 	done := make(chan error, 1)
 	go func() {
-		done <- Run(ctx, root, Options{
+		done <- Run(ctx, roots, Options{
 			Debounce: 50 * time.Millisecond,
 			Ready:    func() { close(ready) },
 			Changed:  func(paths []string) { changes <- paths },
@@ -128,7 +128,7 @@ func TestIgnoresGitFolder(t *testing.T) {
 	file := filepath.Join(root, "after")
 	write(t, file, "1")
 	for _, p := range waitFor(t, changes, file) {
-		if ignored(root, p) {
+		if ignored([]string{root}, p) {
 			t.Errorf("reported a change in .git: %s", p)
 		}
 	}
@@ -137,11 +137,14 @@ func TestIgnoresGitFolder(t *testing.T) {
 func TestRootMustBeAFolder(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file")
 	write(t, file, "")
-	if err := Run(context.Background(), file, Options{}); err == nil {
+	if err := Run(context.Background(), []string{t.TempDir(), file}, Options{}); err == nil {
 		t.Error("expected an error for a file")
 	}
-	if err := Run(context.Background(), filepath.Join(file, "missing"), Options{}); err == nil {
+	if err := Run(context.Background(), []string{filepath.Join(file, "missing")}, Options{}); err == nil {
 		t.Error("expected an error for a missing folder")
+	}
+	if err := Run(context.Background(), nil, Options{}); err == nil {
+		t.Error("expected an error for no folder")
 	}
 }
 
@@ -156,9 +159,23 @@ func TestIgnored(t *testing.T) {
 		{filepath.Join(root, ".git", "HEAD"), true},
 		{filepath.Join(root, "sub", ".git", "HEAD"), true},
 		{filepath.Join(root, ".gitignore"), false},
+		{filepath.Join("r", ".git", "HEAD"), false}, // not under a root
 	} {
-		if got := ignored(root, tc.path); got != tc.want {
+		if got := ignored([]string{filepath.Join("r", "other"), root}, tc.path); got != tc.want {
 			t.Errorf("ignored(%s) = %v, want %v", tc.path, got, tc.want)
 		}
 	}
+}
+
+func TestWatchesSeveralRoots(t *testing.T) {
+	base, top := t.TempDir(), t.TempDir()
+	a, b := filepath.Join(base, "a"), filepath.Join(top, "sub", "b")
+	write(t, a, "1")
+	write(t, b, "1")
+	changes := start(t, base, top)
+
+	write(t, a, "2")
+	waitFor(t, changes, a)
+	write(t, b, "2")
+	waitFor(t, changes, b)
 }

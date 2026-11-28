@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -24,10 +25,10 @@ func newWatchCmd(opts *rootOptions) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "watch",
 		Short: "Keep installed modules up to date while you edit the registry",
-		Long: `Watch the registry for changes and install the modules on this machine again
-each time a file in it changes: templates are rendered again and copies
-updated, so they follow your edits as linked files already do. It runs until
-you stop it with Ctrl+C.
+		Long: `Watch the registry, and every layer stacked on it, for changes and install
+the modules on this machine again each time a file in one of them changes:
+templates are rendered again and copies updated, so they follow your edits as
+linked files already do. It runs until you stop it with Ctrl+C.
 
 It starts by bringing the installed modules up to date, then waits for
 changes. Changes that come close together, as when an editor saves or git
@@ -55,7 +56,7 @@ func runWatch(cmd *cobra.Command, opts *rootOptions, debounce time.Duration) err
 	if debounce <= 0 {
 		return errors.New("--debounce must be more than 0")
 	}
-	root, err := opts.registryRoot()
+	roots, err := opts.registryRoots()
 	if err != nil {
 		return err
 	}
@@ -72,17 +73,17 @@ func runWatch(cmd *cobra.Command, opts *rootOptions, debounce time.Duration) err
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 	defer stop()
 	w := &watcher{
-		root:   root,
+		roots:  roots,
 		in:     cmd.InOrStdin(),
 		out:    cmd.OutOrStdout(),
 		errOut: cmd.ErrOrStderr(),
 		left:   map[string]string{},
 	}
-	return watch.Run(ctx, root, watch.Options{
+	return watch.Run(ctx, roots, watch.Options{
 		Debounce: debounce,
 		Ready: func() {
 			w.sync()
-			fmt.Fprintf(w.out, "Watching %s for changes (Ctrl+C to stop).\n", root)
+			fmt.Fprintf(w.out, "Watching %s for changes (Ctrl+C to stop).\n", strings.Join(roots, ", "))
 		},
 		Changed: func(paths []string) {
 			fmt.Fprintf(w.out, "\n[%s] %s in the registry\n", time.Now().Format("15:04:05"),
@@ -98,7 +99,7 @@ func runWatch(cmd *cobra.Command, opts *rootOptions, debounce time.Duration) err
 // watcher installs the modules on this machine again each time the
 // registry changes.
 type watcher struct {
-	root        string
+	roots       []string // the registry's layers, bottom first
 	in          io.Reader
 	out, errOut io.Writer
 	// left holds the files left alone so far, with why, so each is
@@ -119,7 +120,7 @@ func (w *watcher) sync() {
 func (w *watcher) install() error {
 	// Read everything again each time: the registry is what changed, and
 	// another flamconf command may have changed the config or state.
-	reg, err := registry.Load(w.root)
+	reg, err := registry.LoadLayers(w.roots)
 	if err != nil {
 		return err
 	}

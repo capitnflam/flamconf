@@ -508,8 +508,9 @@ Left alone (`flamconf diff` shows how each differs from the registry):
   ~/.config/app/settings.json: a copy flamconf installed, edited since
 ```
 
-Watches the registry and, each time a file in it changes, installs the
-modules on this machine again, as `flamconf install` with no module named
+Watches the registry, with every [layer](#layer) stacked on it (or each
+folder given with `--registry`), and each time a file in one of them changes,
+installs the modules on this machine again, as `flamconf install` with no module named
 does. Templates are rendered again and copies updated, so they follow your
 edits the way linked files already do. It starts by bringing the installed
 modules up to date, and runs until you stop it with Ctrl+C.
