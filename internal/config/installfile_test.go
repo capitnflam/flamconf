@@ -90,12 +90,20 @@ func TestInstallFileSelect(t *testing.T) {
 				},
 			},
 			"server": {
-				Hosts:   []string{"srv?", "build.example.com"},
+				Hosts:   []string{"srv?", "srv-*", "build.example.com"},
 				Modules: map[string]ModuleConfig{"zsh": {Vars: map[string]any{"editor": "vim"}}},
 			},
 			"both": {
 				Hosts:   []string{"work-shared"},
 				Modules: map[string]ModuleConfig{"zsh": {}},
+			},
+			"srvwork": {
+				Hosts:   []string{"srv-work"},
+				Modules: map[string]ModuleConfig{"zsh": {Vars: map[string]any{"editor": "emacs"}}},
+			},
+			"srvhome": {
+				Hosts:   []string{"srv-home"},
+				Modules: map[string]ModuleConfig{"zsh": {Vars: map[string]any{"editor": "vim"}}},
 			},
 		},
 	}
@@ -103,50 +111,68 @@ func TestInstallFileSelect(t *testing.T) {
 		"git":  {Vars: map[string]any{"email": "me@home.example", "name": "Flam"}},
 		"nvim": {},
 	}
+	workMods := map[string]ModuleConfig{
+		"git":  {Vars: map[string]any{"email": "me@work.example", "name": "Flam"}},
+		"nvim": {},
+		"npm":  {},
+	}
 	for _, tc := range []struct {
-		name, profile, host string
-		wantProfile         string
-		wantHost            string
-		want                map[string]ModuleConfig
-		wantErr             string
+		name     string
+		profiles []string
+		host     string
+		want     []UsedProfile
+		wantMods map[string]ModuleConfig
+		wantErr  string
 	}{
-		{name: "no match", host: "laptop", want: top},
-		{name: "no hostname", host: "", want: top},
+		{name: "no match", host: "laptop", wantMods: top},
+		{name: "no hostname", host: "", wantMods: top},
+		{name: "named profile overrides answers", profiles: []string{"work"}, host: "laptop", want: []UsedProfile{{Name: "work"}}, wantMods: workMods},
+		{name: "hostname match ignores case", host: "work-pc", want: []UsedProfile{{"work", "WORK-*"}}, wantMods: workMods},
 		{
-			name: "named profile overrides answers", profile: "work", host: "laptop", wantProfile: "work",
-			want: map[string]ModuleConfig{
-				"git":  {Vars: map[string]any{"email": "me@work.example", "name": "Flam"}},
-				"nvim": {},
-				"npm":  {},
-			},
-		},
-		{
-			name: "hostname match ignores case", host: "work-pc", wantProfile: "work", wantHost: "WORK-*",
-			want: map[string]ModuleConfig{
-				"git":  {Vars: map[string]any{"email": "me@work.example", "name": "Flam"}},
-				"nvim": {},
-				"npm":  {},
-			},
-		},
-		{
-			name: "short hostname matches", host: "srv1.lan", wantProfile: "server", wantHost: "srv?",
-			want: map[string]ModuleConfig{
+			name: "short hostname matches", host: "srv1.lan", want: []UsedProfile{{"server", "srv?"}},
+			wantMods: map[string]ModuleConfig{
 				"git":  top["git"],
 				"nvim": {},
 				"zsh":  {Vars: map[string]any{"editor": "vim"}},
 			},
 		},
-		{name: "full hostname matches", host: "BUILD.example.com", wantProfile: "server", wantHost: "build.example.com", want: map[string]ModuleConfig{
+		{name: "full hostname matches", host: "BUILD.example.com", want: []UsedProfile{{"server", "build.example.com"}}, wantMods: map[string]ModuleConfig{
 			"git": top["git"], "nvim": {}, "zsh": {Vars: map[string]any{"editor": "vim"}},
 		}},
-		{name: "named profile wins over hostname", profile: "server", host: "work-pc", wantProfile: "server", want: map[string]ModuleConfig{
+		{name: "named profile wins over hostname", profiles: []string{"server"}, host: "work-pc", want: []UsedProfile{{Name: "server"}}, wantMods: map[string]ModuleConfig{
 			"git": top["git"], "nvim": {}, "zsh": {Vars: map[string]any{"editor": "vim"}},
 		}},
-		{name: "several matches", host: "work-shared", wantErr: `matches profiles both, work; pick one with --profile`},
-		{name: "unknown profile", profile: "home", wantErr: `no profile "home"; the file has both, server, work`},
+		{
+			name: "several matches combine", host: "work-shared", want: []UsedProfile{{"both", "work-shared"}, {"work", "WORK-*"}},
+			wantMods: map[string]ModuleConfig{
+				"git":  {Vars: map[string]any{"email": "me@work.example", "name": "Flam"}},
+				"nvim": {},
+				"npm":  {},
+				"zsh":  {},
+			},
+		},
+		{name: "matches answering differently", host: "srv-work", wantErr: `host "srv-work" matches profiles server and srvwork, which answer zsh.editor differently; pick their order with --profile server,srvwork`},
+		{name: "matches answering alike", host: "srv-home", want: []UsedProfile{{"server", "srv-*"}, {"srvhome", "srv-home"}}, wantMods: map[string]ModuleConfig{
+			"git": top["git"], "nvim": {}, "zsh": {Vars: map[string]any{"editor": "vim"}},
+		}},
+		{
+			name: "named profiles apply in order", profiles: []string{"srvwork", "server"}, want: []UsedProfile{{Name: "srvwork"}, {Name: "server"}},
+			wantMods: map[string]ModuleConfig{
+				"git": top["git"], "nvim": {}, "zsh": {Vars: map[string]any{"editor": "vim"}},
+			},
+		},
+		{
+			name: "last named profile wins", profiles: []string{"server", "srvwork"}, want: []UsedProfile{{Name: "server"}, {Name: "srvwork"}},
+			wantMods: map[string]ModuleConfig{
+				"git": top["git"], "nvim": {}, "zsh": {Vars: map[string]any{"editor": "emacs"}},
+			},
+		},
+		{name: "unknown profile", profiles: []string{"home"}, wantErr: `no profile "home"; the file has both, server, srvhome, srvwork, work`},
+		{name: "unknown profile in a list", profiles: []string{"work", "home"}, wantErr: `no profile "home"`},
+		{name: "profile named twice", profiles: []string{"work", "server", "work"}, wantErr: "profile work is named twice"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := f.Select(tc.profile, tc.host)
+			got, err := f.Select(tc.profiles, tc.host)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("error = %v, want %q", err, tc.wantErr)
@@ -156,11 +182,11 @@ func TestInstallFileSelect(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Profile != tc.wantProfile || got.Host != tc.wantHost {
-				t.Errorf("profile, host = %q, %q, want %q, %q", got.Profile, got.Host, tc.wantProfile, tc.wantHost)
+			if !reflect.DeepEqual(got.Profiles, tc.want) {
+				t.Errorf("profiles = %v, want %v", got.Profiles, tc.want)
 			}
-			if !reflect.DeepEqual(got.Modules, tc.want) {
-				t.Errorf("got %#v, want %#v", got.Modules, tc.want)
+			if !reflect.DeepEqual(got.Modules, tc.wantMods) {
+				t.Errorf("got %#v, want %#v", got.Modules, tc.wantMods)
 			}
 		})
 	}
@@ -174,10 +200,10 @@ func TestInstallFileSelectNothing(t *testing.T) {
 	f := &InstallFile{Profiles: map[string]Profile{
 		"work": {Hosts: []string{"work-*"}, Modules: map[string]ModuleConfig{"git": {}}},
 	}}
-	if _, err := f.Select("", "laptop"); err == nil || !strings.Contains(err.Error(), `no profile matches host "laptop"`) {
+	if _, err := f.Select(nil, "laptop"); err == nil || !strings.Contains(err.Error(), `no profile matches host "laptop"`) {
 		t.Errorf("error = %v", err)
 	}
-	if _, err := (&InstallFile{}).Select("work", "laptop"); err == nil || !strings.Contains(err.Error(), "the file has no profiles") {
+	if _, err := (&InstallFile{}).Select([]string{"work"}, "laptop"); err == nil || !strings.Contains(err.Error(), "the file has no profiles") {
 		t.Errorf("error = %v", err)
 	}
 }

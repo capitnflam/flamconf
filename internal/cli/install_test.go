@@ -351,6 +351,42 @@ func TestInstallFromFileProfileByHostname(t *testing.T) {
 	}
 }
 
+func TestInstallFromFileSeveralProfiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "machine.yaml")
+	content := "modules:\n  git:\n    vars: {email: me@example.com, name: Flam}\n" +
+		"profiles:\n" +
+		"  work:\n    modules:\n      git:\n        vars: {email: me@work.example.com}\n" +
+		"  editor:\n    modules:\n      nvim:\n      git:\n        vars: {email: me@editor.example.com}\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		wantEmail string
+	}{
+		{"comma-separated", []string{"--profile", "work,editor"}, "me@editor.example.com"},
+		{"repeated, other order", []string{"-p", "editor", "-p", "work"}, "me@work.example.com"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := isolateHome(t)
+			out, err := run(t, append([]string{"--registry", exampleRegistry, "install", "--file", path}, tc.args...)...)
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if !strings.Contains(out, "Using profile work.") || !strings.Contains(out, "Using profile editor.") {
+				t.Errorf("both profiles should be named:\n%s", out)
+			}
+			if b, _ := os.ReadFile(filepath.Join(home, ".gitconfig")); !strings.Contains(string(b), "email = "+tc.wantEmail) {
+				t.Errorf("the last profile's answer should win:\n%s", b)
+			}
+			if _, err := os.Lstat(filepath.Join(nvimDir(home), "init.lua")); err != nil {
+				t.Errorf("every profile's modules should be installed: %v", err)
+			}
+		})
+	}
+}
+
 func TestInstallProfileErrors(t *testing.T) {
 	isolateHome(t)
 	path := filepath.Join(t.TempDir(), "machine.yaml")
@@ -365,6 +401,7 @@ func TestInstallProfileErrors(t *testing.T) {
 		{"profile without file", []string{"--profile", "work"}, "pass the file with --file"},
 		{"unknown profile", []string{"--file", path, "--profile", "home"}, `no profile "home"; the file has work`},
 		{"no match and no modules", []string{"--file", path}, "pick one with --profile (work)"},
+		{"profile named twice", []string{"--file", path, "--profile", "work,work"}, "profile work is named twice"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := run(t, append([]string{"--registry", exampleRegistry, "install"}, tc.args...)...)
