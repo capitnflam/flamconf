@@ -9,7 +9,21 @@ on each machine, filling in templates with that machine's details.
 
 ## Install
 
-Download the archive for your system from the
+On macOS or Linux, with [Homebrew](https://brew.sh):
+
+```sh
+brew tap capitnflam/flamconf https://github.com/capitnflam/flamconf
+brew install --cask flamconf
+```
+
+On Windows, with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add flamconf https://github.com/capitnflam/flamconf
+scoop install flamconf/flamconf
+```
+
+Or download the archive for your system from the
 [releases page](https://github.com/capitnflam/flamconf/releases) (Linux,
 macOS and Windows, on amd64 and arm64), unpack it and put `flamconf` (or
 `flamconf.exe`) somewhere on your `PATH`. `checksums.txt` lists each
@@ -26,8 +40,9 @@ go install github.com/capitnflam/flamconf/cmd/flamconf@latest
 `flamconf completion <shell>` prints a completion script for `bash`, `zsh`,
 `fish` or `powershell`. It completes commands, flags, module names from your
 registry (and installed modules for `uninstall`) and `--os` platforms. See
-`flamconf completion <shell> --help` for where to load it. The release
-archives hold the same scripts in `completions/`. To write one yourself:
+`flamconf completion <shell> --help` for where to load it. Homebrew installs
+the bash, zsh and fish scripts for you. The release archives (and Scoop's
+install folder) hold all four in `completions/`. To write one yourself:
 
 ```sh
 flamconf completion bash > ~/.local/share/bash-completion/completions/flamconf
