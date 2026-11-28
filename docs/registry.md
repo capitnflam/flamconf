@@ -192,6 +192,13 @@ In a `dest`, `env` fails if the variable isn't set, instead of quietly
 producing a path like `/nvim`. A `dest` can't use secrets. Quote a `dest`
 that starts with `{{`, as YAML would otherwise read it as a map.
 
+[`flamconf adopt`](commands.md#adopt) writes the `dest` of each file it adopts
+as a map with only the platform it ran on, such as `dest: {linux: ~/.vimrc}`,
+never as one path for every platform: a path that is right on one platform
+isn't always right on the others (`~/.config/nvim` is
+`%LOCALAPPDATA%\nvim` on Windows). The file is skipped on the other
+platforms until you add them to the map.
+
 #### Links and copies
 
 A managed file is a **symlink** by default, so editing the installed file

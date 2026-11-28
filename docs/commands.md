@@ -5,6 +5,7 @@ flamconf init <git-url | path>     point this machine at a registry, or start on
 flamconf list                      list the registry's modules
 flamconf show <module>             show a module's files, variables and commands
 flamconf install [module...]       install modules, or bring installed ones up to date
+flamconf adopt <path>...           move existing files into the registry and install them back
 flamconf status [module...]        show whether installed files match the registry
 flamconf diff [module...]          show what install would change, as diffs
 flamconf doctor [module...]        find problems with the installed modules
@@ -270,6 +271,67 @@ answer different variables, combine without a fuss.
 
 Each profile must list at least one module, and `hosts` is optional, for
 profiles you only pick by name.
+
+## `adopt`
+
+```sh
+flamconf adopt ~/.vimrc
+flamconf adopt ~/.config/nvim --module nvim
+flamconf adopt ~/.tmux.conf ~/.tmux --module tmux
+flamconf adopt ~/.config/app/settings.json --copy
+flamconf adopt ~/.vimrc --dry-run
+```
+
+Brings files or folders you already have under flamconf: copies them into a
+module of the registry, adds them to its `module.yaml`, then installs the
+module, so each file becomes a link to its copy in the registry (or, with
+`--copy`, a copy flamconf tracks).
+
+```console
+$ flamconf adopt ~/.vimrc
+Adopted into new module vimrc, in ~/dotfiles/vimrc:
+vimrc
+  adopted   ~/.vimrc -> ~/dotfiles/vimrc/vimrc
+```
+
+- The module is named after the first path, without leading dots or
+  extension (`~/.vimrc` makes `vimrc`, `starship.toml` makes `starship`).
+  If the registry already has a module of that name, `adopt` stops and asks
+  you to say `--module` explicitly. `--module` with a new name creates that
+  module; with an existing one, the files are added to it, keeping the
+  rest of its `module.yaml`, comments included.
+- Each file or folder is kept in the module under its own name without
+  leading dots (`.vimrc` as `vimrc`, `~/.config/nvim` as `nvim/`).
+- Its `dest` is written for this platform only, from `~` when it is in your
+  home folder, for example `dest: {linux: ~/.vimrc}`. Add the other
+  platforms to the map in `module.yaml` when the file belongs there too
+  (see [Destinations](registry.md#destinations)).
+- A folder is adopted as a [tree](registry.md#single-files-and-folder-trees),
+  linked file by file inside real folders. Links inside it are not copied:
+  they stay where they are, and `adopt` lists them.
+
+Nothing is lost. Your file is only replaced once its copy is in the
+registry, and if the module can't be installed (another of its files is in
+the way, for example), the registry is put back as it was and nothing on
+your machine changes. `adopt` refuses links, files flamconf already
+installs (and folders holding them), your home folder itself, anything
+overlapping the registry or flamconf's config folder, and files ending in
+`.tmpl`, which flamconf would render as templates: rename those first.
+
+Where symlinks can't be created, the adopted files stay where they are as
+copies flamconf tracks, as for `install`
+([Windows and the copy fallback](files.md#windows-and-the-copy-fallback)).
+
+The registry is changed in place. If it is a git repository, `adopt`
+reminds you to commit and push the new files. For a registry cloned by
+`flamconf init`, do it before the next `flamconf update`, which doesn't
+pull over changes you haven't committed.
+
+| Flag | Meaning |
+| --- | --- |
+| `-m`, `--module <name>` | Add the files to this module, creating it if needed. Default: named after the first path. |
+| `--copy` | Install the files back as copies instead of links (`install: copy` in `module.yaml`). |
+| `-n`, `--dry-run` | Show what would be adopted, without changing anything. |
 
 ## `status`
 
