@@ -1,0 +1,69 @@
+# uninstall removes the files flamconf installed and their rendered copies,
+# but keeps what the user changed and once-only files.
+
+[!symlinks] skip 'needs symlinks'
+
+exec flamconf --registry registry install app --set app.name=Ada
+islink home/.app.conf
+islink home/.app.rc
+isfile home/.app.copy
+exists $CONFIG/rendered/app/app.rc
+
+# A required module can't be removed alone.
+exec flamconf --registry registry install extra
+! exec flamconf --registry registry uninstall app
+stderr 'extra requires app'
+
+# An edited copy is kept, no longer tracked.
+cp want/edited home/.app.copy
+
+exec flamconf --registry registry uninstall --dry-run app extra
+exists home/.app.conf
+
+exec flamconf --registry registry uninstall app extra
+! exists home/.app.conf
+! exists home/.app.rc
+! exists home/.extra
+! exists $CONFIG/rendered/app/app.rc
+cmp home/.app.copy want/edited
+exists home/.app.user
+
+! exec flamconf --registry registry status
+stderr 'nothing installed yet'
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+variables:
+  name:
+    prompt: Name
+files:
+  - src: app.conf
+    dest: ~/.app.conf
+  - src: app.rc.tmpl
+    dest: ~/.app.rc
+  - src: app.copy
+    dest: ~/.app.copy
+    install: copy
+  - src: app.user
+    dest: ~/.app.user
+    mode: once
+-- registry/app/app.conf --
+conf
+-- registry/app/app.rc.tmpl --
+name={{ .Vars.name }}
+-- registry/app/app.copy --
+copy
+-- registry/app/app.user --
+user
+-- registry/extra/module.yaml --
+name: extra
+requires: [app]
+files:
+  - src: extra
+    dest: ~/.extra
+-- registry/extra/extra --
+extra
+-- want/edited --
+my edits

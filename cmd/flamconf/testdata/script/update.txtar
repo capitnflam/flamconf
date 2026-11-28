@@ -1,0 +1,53 @@
+# init clones a git registry; update pulls a new commit, lists it and
+# installs again.
+
+[!symlinks] skip 'needs symlinks'
+
+exec git init -q origin
+exec git -C origin add .
+exec git -C origin commit -q -m 'first'
+
+exec flamconf init $ORIGIN_URL
+stdout 'Using registry "e2e"'
+exec flamconf install app
+islink home/.app.conf
+grep 'version = 1' home/.app.conf
+
+# A new commit changes a file and adds another.
+cp want/v2 origin/app/app.conf
+cp want/extra origin/app/extra.conf
+cp want/module.yaml origin/app/module.yaml
+exec git -C origin add .
+exec git -C origin commit -q -m 'add extra.conf'
+
+exec flamconf update --dry-run
+stdout 'add extra.conf'
+! exists home/.extra.conf
+
+exec flamconf update
+stdout 'add extra.conf'
+grep 'version = 2' home/.app.conf
+islink home/.extra.conf
+exec flamconf status
+! stdout 'missing|out of date'
+
+-- origin/registry.yaml --
+name: e2e
+-- origin/app/module.yaml --
+name: app
+files:
+  - src: app.conf
+    dest: ~/.app.conf
+-- origin/app/app.conf --
+version = 1
+-- want/v2 --
+version = 2
+-- want/extra --
+extra = true
+-- want/module.yaml --
+name: app
+files:
+  - src: app.conf
+    dest: ~/.app.conf
+  - src: extra.conf
+    dest: ~/.extra.conf

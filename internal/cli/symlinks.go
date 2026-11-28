@@ -45,3 +45,10 @@ func warnFallback(w io.Writer, plan *install.Plan, why error, done bool) {
 	fmt.Fprintf(w, "\nwarning: %v\n", why)
 	fmt.Fprintf(w, "So %s (marked above). Edits to them don't reach the registry until you run `flamconf save`. Once symlinks work, `flamconf install` turns them back into links.\n", what)
 }
+
+// NoSymlinks makes every command act as on a machine where symlinks can't be
+// created, failing with why. It is for the end-to-end tests, which run the
+// flamconf binary and can't replace symlinksWork from a test.
+func NoSymlinks(why error) {
+	symlinksWork = func(string, string) error { return why }
+}

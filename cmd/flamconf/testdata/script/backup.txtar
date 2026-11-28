@@ -1,0 +1,45 @@
+# A file in the way stops install, changing nothing. --backup moves it into a
+# backup, and restore puts it back.
+
+[!symlinks] skip 'needs symlinks'
+
+! exec flamconf --registry registry install app
+stderr 'in the way, so nothing was installed'
+stderr '1 file is in the way'
+isfile home/.app.conf
+cmp home/.app.conf want/mine
+! exists home/.other.conf
+
+exec flamconf --registry registry install app --backup --dry-run
+cmp home/.app.conf want/mine
+
+exec flamconf --registry registry install app --backup
+stdout 'backed up'
+islink home/.app.conf registry/app/app.conf
+islink home/.other.conf registry/app/other.conf
+
+exec flamconf --registry registry restore
+stdout 'app.conf'
+
+# Restoring puts the file back where the link was.
+exec flamconf --registry registry restore latest
+isfile home/.app.conf
+cmp home/.app.conf want/mine
+
+-- home/.app.conf --
+my own settings
+-- want/mine --
+my own settings
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: app.conf
+    dest: ~/.app.conf
+  - src: other.conf
+    dest: ~/.other.conf
+-- registry/app/app.conf --
+from the registry
+-- registry/app/other.conf --
+other

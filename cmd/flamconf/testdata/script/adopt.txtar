@@ -1,0 +1,38 @@
+# adopt moves an existing file into the registry and links it back; with
+# --copy it stays a tracked copy, whose edits save copies back.
+
+[!symlinks] skip 'needs symlinks'
+
+exec flamconf init registry
+exec flamconf adopt home/.toolrc
+stdout 'new module toolrc'
+islink home/.toolrc registry/toolrc/toolrc
+cmp registry/toolrc/toolrc want/toolrc
+grep 'dest:' registry/toolrc/module.yaml
+
+exec flamconf adopt home/.config/app --module app --copy
+isfile home/.config/app/settings.json
+cmp registry/app/app/settings.json want/settings
+
+# An edit to the copy shows as edited, and save copies it to the registry.
+cp want/settings2 home/.config/app/settings.json
+exec flamconf status app
+stdout 'edited'
+exec flamconf save
+stdout 'Saved into the registry'
+cmp registry/app/app/settings.json want/settings2
+exec flamconf status app
+stdout 'in sync'
+
+-- registry/registry.yaml --
+name: e2e
+-- home/.toolrc --
+tool = on
+-- home/.config/app/settings.json --
+{"theme": "dark"}
+-- want/toolrc --
+tool = on
+-- want/settings --
+{"theme": "dark"}
+-- want/settings2 --
+{"theme": "light"}

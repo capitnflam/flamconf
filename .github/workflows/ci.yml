@@ -25,6 +25,10 @@ jobs:
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
       - run: go test ./...
+        env:
+          # The runners can create symlinks; fail the end-to-end tests
+          # rather than skip their link checks if that ever changes.
+          FLAMCONF_E2E_REQUIRE_SYMLINKS: "1"
       - run: go build -o flamconf-bin ./cmd/flamconf
 
   # Builds every release binary, so a broken .goreleaser.yaml or a build

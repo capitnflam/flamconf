@@ -55,7 +55,7 @@ short overview in the README; keep them in sync with the code.
 ## Layout
 
 ```
-cmd/flamconf/        main package, thin entry point
+cmd/flamconf/        main package, thin entry point, and the end-to-end tests (testdata/script)
 internal/cli/        cobra commands, one file per command (+ _test.go)
 internal/config/     machine config, install state and flamconf's folders (registry clone, rendered templates, backups)
 internal/registry/   loading and validating registry.yaml and module.yaml, scaffolding new registries, adding adopted files
@@ -112,6 +112,10 @@ on files you touch and make sure `go vet ./...` and `go test ./...` pass before 
   `t.TempDir()` for any destination.
 - Tests must pass on all three OSes; avoid hard-coded separators and
   Unix-only permissions assumptions.
+- End-to-end scenarios in `cmd/flamconf/testdata/script/*.txtar` run the
+  flamconf binary with testscript and check what lands on disk (see the
+  README there). Add or extend one when a change affects what a command does
+  to the user's files, alongside the unit tests.
 - When the registry format changes, update `examples/registry` and
   `docs/registry.md` in the same change. When a command or flag changes,
   update `docs/commands.md`.
