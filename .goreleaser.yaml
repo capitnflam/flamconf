@@ -61,7 +61,9 @@ release:
 
 # Homebrew (macOS and Linux) and Scoop (Windows) packages, committed to main
 # of this repo: Casks/ makes it a Homebrew tap and bucket/ a Scoop bucket.
-# Prereleases don't update them.
+# Prereleases don't update them. main only takes pull requests, so the commit
+# is pushed over SSH with a deploy key that the main ruleset lets bypass it:
+# the PACKAGES_DEPLOY_KEY secret holds its private half.
 homebrew_casks:
   - name: flamconf
     ids: [flamconf]
@@ -69,6 +71,9 @@ homebrew_casks:
       owner: capitnflam
       name: flamconf
       branch: main
+      git:
+        url: git@github.com:capitnflam/flamconf.git
+        private_key: "{{ .Env.PACKAGES_DEPLOY_KEY }}"
     directory: Casks
     skip_upload: auto
     commit_author:
@@ -97,6 +102,9 @@ scoops:
       owner: capitnflam
       name: flamconf
       branch: main
+      git:
+        url: git@github.com:capitnflam/flamconf.git
+        private_key: "{{ .Env.PACKAGES_DEPLOY_KEY }}"
     directory: bucket
     skip_upload: auto
     commit_author:

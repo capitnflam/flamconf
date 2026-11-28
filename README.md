@@ -118,5 +118,9 @@ binary with [GoReleaser](https://goreleaser.com) to check that they build.
 
 To release, push a tag such as `v0.1.0`. The release workflow runs the tests on
 all three OSes again, then GoReleaser builds the archives and publishes them
-with a changelog on the GitHub release. Try it locally with
+with a changelog on the GitHub release. It then commits the Homebrew cask and
+Scoop manifest to `main` over SSH, with a deploy key: the repo needs a deploy
+key with write access, its private half in the `PACKAGES_DEPLOY_KEY` Actions
+secret, and "Deploy keys" in the bypass list of the `main` ruleset (which
+otherwise only takes pull requests). Try it locally with
 `goreleaser release --snapshot --clean`.
