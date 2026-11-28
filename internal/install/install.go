@@ -513,13 +513,22 @@ func apply(a Action) error {
 
 // writeFile writes content to path with perm, also when path already
 // exists (os.WriteFile keeps an existing file's permission), so a file
-// holding a secret is never left readable by others.
+// holding a secret is never left readable by others. An existing file gets
+// perm before the new content is written: the other way round, a secret
+// written over a file others can read would be readable until the chmod.
 func writeFile(path string, content []byte, perm fs.FileMode) error {
-	if err := os.WriteFile(path, content, perm); err != nil {
+	if err := os.Chmod(path, perm); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := writeContent(path, content, perm); err != nil {
 		return err
 	}
 	return os.Chmod(path, perm)
 }
+
+// writeContent is os.WriteFile; tests replace it to see the file as the
+// content is written.
+var writeContent = os.WriteFile
 
 func record(st *config.State, a Action) {
 	forget(st, a.Dest)
