@@ -86,7 +86,7 @@ Then follow the [quickstart](quickstart.md).
 
 `flamconf completion <shell>` prints a completion script for `bash`, `zsh`,
 `fish` or `powershell`. It completes commands, flags, module names from your
-registry (for `show`, `install`, `status` and `diff`), installed modules (for
+registry (for `show`, `install`, `status`, `diff` and `doctor`), installed modules (for
 `uninstall`) and platform names for `--os`. `flamconf completion <shell>
 --help` says where to load it.
 

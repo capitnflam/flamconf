@@ -33,6 +33,7 @@ Nothing is changed. Exits with status 1 when it finds a problem; warnings
 alone don't fail.`,
 		Example: `  flamconf doctor
   flamconf doctor nvim`,
+		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			reports, home, err := checkModules(cmd, opts, args)

@@ -39,6 +39,7 @@ func TestCompletion(t *testing.T) {
 		{"install skips named", []string{"--registry", exampleRegistry, "install", "git", "zsh", ""}, []string{"npm", "nvim"}},
 		{"status", []string{"--registry", exampleRegistry, "status", "z"}, []string{"zsh"}},
 		{"diff", []string{"--registry", exampleRegistry, "diff", "g"}, []string{"git"}},
+		{"doctor", []string{"--registry", exampleRegistry, "doctor", "nv"}, []string{"nvim"}},
 		{"no registry", []string{"show", ""}, nil},
 		{"nothing installed", []string{"uninstall", ""}, nil},
 		{"os flag", []string{"list", "--os", ""}, []string{"linux", "darwin", "windows"}},
