@@ -14,13 +14,13 @@ import (
 
 func newInitCmd() *cobra.Command {
 	var (
-		force  bool
-		branch string
+		force, scaffold bool
+		branch          string
 	)
 	cmd := &cobra.Command{
 		Use:   "init <git-url | path>",
-		Short: "Point this machine at a registry",
-		Long: `Point this machine at a registry.
+		Short: "Point this machine at a registry, or start a new one",
+		Long: `Point this machine at a registry, or start a new one.
 
 A local folder is used where it is. Anything else is treated as a git URL and
 cloned, with its submodules, into flamconf's config folder. The registry is
@@ -30,10 +30,15 @@ pulls that branch.
 
 Running init again with the URL already cloned uses that clone as it is
 (` + "`flamconf update`" + ` pulls it). Another URL needs --force, which replaces the
-clone once the new one is cloned.`,
+clone once the new one is cloned.
+
+With --new, the folder is a new registry to create: flamconf writes a
+registry.yaml and an example git module into it (it must be missing or
+empty), then uses it.`,
 		Example: `  flamconf init https://github.com/you/dotfiles
   flamconf init https://github.com/you/dotfiles --branch work
-  flamconf init ~/dotfiles`,
+  flamconf init ~/dotfiles
+  flamconf init --new ~/dotfiles`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			source := args[0]
@@ -45,7 +50,15 @@ clone once the new one is cloned.`,
 				return err
 			}
 
-			if info, err := os.Stat(source); err == nil && info.IsDir() {
+			if scaffold {
+				path, err := registry.Scaffold(source)
+				if err != nil {
+					return err
+				}
+				ref.Source, ref.Path = path, path
+				fmt.Fprintf(cmd.OutOrStdout(), "Created a new registry in %s with an example module, %s.\n",
+					path, registry.ScaffoldModule)
+			} else if info, err := os.Stat(source); err == nil && info.IsDir() {
 				if branch != "" {
 					return fmt.Errorf("--branch is for git URLs; %s is a local folder, so check out the branch there", source)
 				}
@@ -83,12 +96,29 @@ clone once the new one is cloned.`,
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Using registry %q from %s (%d modules).\n",
 				reg.Name, ref.Path, len(reg.Modules))
+			if scaffold {
+				printScaffoldNextSteps(cmd, ref.Path)
+			}
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "replace a registry cloned from another URL or branch, or clone it again")
 	cmd.Flags().StringVar(&branch, "branch", "", "clone and follow this branch instead of the repository's default one")
+	cmd.Flags().BoolVar(&scaffold, "new", false, "create a new registry with an example module in the folder, then use it")
+	cmd.MarkFlagsMutuallyExclusive("new", "force")
+	cmd.MarkFlagsMutuallyExclusive("new", "branch")
 	return cmd
+}
+
+func printScaffoldNextSteps(cmd *cobra.Command, path string) {
+	fmt.Fprintf(cmd.OutOrStdout(), `
+Next:
+  flamconf show %[1]s       see what the example module installs
+  flamconf install %[1]s    install it, answering its questions once
+The registry is in %[2]s. Edit or add modules there,
+then make it a git repo and push it, so other machines can use its URL with
+flamconf init.
+`, registry.ScaffoldModule, path)
 }
 
 // cloneRegistry clones url into flamconf's registry folder, or reuses the
