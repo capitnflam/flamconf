@@ -77,6 +77,7 @@ flamconf diff                                   # what install would change, as 
 flamconf doctor                                 # drifted files, broken links, missing tools
 flamconf update                                 # pull the registry, show what changed, install again
 flamconf uninstall nvim                         # remove a module's files
+flamconf restore latest                         # put back files install --backup moved aside
 flamconf completion zsh                         # shell completions
 ```
 

@@ -68,7 +68,8 @@ Files that were in the way are in backup 20261128-150405, in ~/.config/flamconf/
 ```
 
 `--dry-run` with `--backup` shows which files would be backed up, without
-moving them.
+moving them. [`flamconf restore`](commands.md#restore) lists the backups and
+puts their files back.
 
 ## Windows and the copy fallback
 

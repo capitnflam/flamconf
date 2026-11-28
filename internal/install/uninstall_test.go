@@ -78,3 +78,39 @@ func TestRemoveRenderedRejectsPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanClear(t *testing.T) {
+	e := newEnv(t, demoModule)
+	e.install("demo")
+	writeFiles(t, e.home, map[string]string{
+		".copied.conf": "edited\n",
+		".unmanaged":   "mine\n",
+	})
+	link, edited, unmanaged, free := e.path(".demorc"), e.path(".copied.conf"), e.path(".unmanaged"), e.path(".nothing")
+
+	p, err := PlanClear([]string{link, edited, unmanaged, free}, e.st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k := kinds(p); len(k) != 1 || k[link] != Remove {
+		t.Errorf("actions = %v, want only %s removed", k, link)
+	}
+	conflicts := map[string]string{}
+	for _, c := range p.Conflicts {
+		conflicts[c.Dest] = c.Reason
+	}
+	if len(conflicts) != 2 || conflicts[edited] == "" || conflicts[unmanaged] == "" {
+		t.Errorf("conflicts = %v", conflicts)
+	}
+
+	p, _ = PlanClear([]string{link}, e.st)
+	if err := Apply(p, e.st, e.opts()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("%s should be gone: %v", link, err)
+	}
+	if _, _, owned := e.st.Owner(link); owned {
+		t.Error("the cleared file should no longer be tracked")
+	}
+}

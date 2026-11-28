@@ -42,7 +42,7 @@ the file leaves out are asked as usual.
 
 flamconf never overwrites a file it did not create. If one is in the way,
 nothing is installed; --backup moves such files into flamconf's backups
-folder first.`,
+folder first, and ` + "`flamconf restore`" + ` puts them back.`,
 		Example: `  flamconf install zsh nvim
   flamconf install git --set git.email=me@example.com
   flamconf install --file machine.yaml
@@ -157,7 +157,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		for _, c := range plan.Conflicts {
 			fmt.Fprintf(errOut, "  %s: %s\n", tilde(c.Dest, facts.Home), c.Reason)
 		}
-		fmt.Fprintln(errOut, "Move them away, or pass --backup to have flamconf move them into its backups folder.")
+		fmt.Fprintln(errOut, "Move them away, or pass --backup to have flamconf move them into its backups folder (`flamconf restore` puts them back).")
 		return fmt.Errorf("%s in the way", count(len(plan.Conflicts), "file is", "files are"))
 	}
 
@@ -187,7 +187,8 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	printPlan(out, plan, facts.Home, true)
 	warnFallback(errOut, plan, linkErr, true)
 	if plan.BackupID != "" {
-		fmt.Fprintf(out, "\nFiles that were in the way are in backup %s, in %s.\n", plan.BackupID, tilde(filepath.Join(backupsDir, plan.BackupID), facts.Home))
+		fmt.Fprintf(out, "\nFiles that were in the way are in backup %s, in %s; `flamconf restore %s` puts them back.\n",
+			plan.BackupID, tilde(filepath.Join(backupsDir, plan.BackupID), facts.Home), plan.BackupID)
 	}
 
 	var lines []string
@@ -206,7 +207,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 }
 
 // backupUsage describes the --backup flag of install and update.
-const backupUsage = "move files that are in the way into flamconf's backups folder"
+const backupUsage = "move files that are in the way into flamconf's backups folder (see flamconf restore)"
 
 // parseSets reads --set module.variable=value flags. Each must name a
 // variable of a module being installed.

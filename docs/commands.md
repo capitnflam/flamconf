@@ -10,6 +10,7 @@ flamconf diff [module...]          show what install would change, as diffs
 flamconf doctor [module...]        find problems with the installed modules
 flamconf update                    pull the registry and install again
 flamconf uninstall <module>...     remove the files of installed modules
+flamconf restore [backup]          list backups, or put a backup's files back
 flamconf completion <shell>        print a shell completion script
 ```
 
@@ -317,6 +318,46 @@ error: zsh requires git; uninstall those modules too, by naming them
 | --- | --- |
 | `-n`, `--dry-run` | Show what would be removed, without removing anything. |
 
+## `restore`
+
+```sh
+flamconf restore                                   # list the backups
+flamconf restore latest                            # put back every file of the newest backup
+flamconf restore 20261128-150405 ~/.zshrc          # put back one file of a backup
+flamconf restore latest --dry-run
+```
+
+Puts back files that `install --backup` or `update --backup` moved into
+flamconf's [backups](files.md#backups). With no argument it lists the
+backups, oldest first, with the files each one holds:
+
+```console
+$ flamconf restore
+20261128-150405  (2026-11-28 15:04, 1 file)
+  ~/.zshrc (moved aside for zsh)
+
+Run `flamconf restore <backup> [file...]` to put files back.
+```
+
+Name a backup, or `latest` for the newest, to put all its files back; add
+files to put back only those. What flamconf installed in a file's place is
+removed first, and flamconf stops tracking it. If anything else is there (a
+file flamconf did not install, or a copy you edited since), nothing is
+restored and each one is listed, as for `install`. A restored file leaves
+its backup, and a backup left empty is deleted.
+
+```console
+$ flamconf restore latest
+backup 20261128-150405
+  restored  ~/.zshrc [removed what flamconf installed there]
+
+Installing zsh again stops at these files, unless you pass --backup.
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `-n`, `--dry-run` | Show what would be put back, without changing anything. |
+
 ## `completion`
 
 ```sh
@@ -327,7 +368,7 @@ flamconf completion powershell
 ```
 
 Prints a completion script for the shell. It completes commands, flags,
-module names from your registry, installed modules for `uninstall`, and
-platforms for `--os`. See [Shell completions](install.md#shell-completions)
+module names from your registry, installed modules for `uninstall`, backups
+and their files for `restore`, and platforms for `--os`. See [Shell completions](install.md#shell-completions)
 for where to put it. `--no-descriptions` leaves out the module descriptions
 shown next to each name.
