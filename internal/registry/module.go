@@ -23,6 +23,24 @@ func IsPlatform(p string) bool {
 	return false
 }
 
+// Architectures flamconf knows about, named as Go's runtime.GOARCH reports
+// them. A `when.arch` rule must name one of these, so a typo such as x86_64
+// is caught instead of silently never matching.
+var Architectures = []string{
+	"386", "amd64", "arm", "arm64", "loong64", "mips", "mips64", "mips64le",
+	"mipsle", "ppc64", "ppc64le", "riscv64", "s390x", "wasm",
+}
+
+// IsArch reports whether a is a known architecture name.
+func IsArch(a string) bool {
+	for _, k := range Architectures {
+		if k == a {
+			return true
+		}
+	}
+	return false
+}
+
 // File modes.
 const (
 	// ModeManaged files are symlinked on install, tracked, updated and removed by flamconf.
@@ -75,6 +93,99 @@ type File struct {
 	Dest    PerOS  `yaml:"dest"`
 	Mode    string `yaml:"mode"`
 	Install string `yaml:"install"`
+	// When limits the entry to some platforms or CPU architectures.
+	When When `yaml:"when"`
+}
+
+// When limits a file entry to the machines it matches. Each rule lists the
+// values it accepts, and an empty rule accepts any value. An entry is
+// installed only where every rule matches.
+type When struct {
+	OS   StringList `yaml:"os"`
+	Arch StringList `yaml:"arch"`
+}
+
+// Matches reports whether a machine running goos on goarch meets every rule.
+func (w When) Matches(goos, goarch string) bool {
+	return w.OS.accepts(goos) && w.Arch.accepts(goarch)
+}
+
+// IsZero reports whether no rule was given.
+func (w When) IsZero() bool { return len(w.OS) == 0 && len(w.Arch) == 0 }
+
+// String describes the rules, such as "os darwin, arch arm64".
+func (w When) String() string {
+	var parts []string
+	if len(w.OS) > 0 {
+		parts = append(parts, "os "+strings.Join(w.OS, "/"))
+	}
+	if len(w.Arch) > 0 {
+		parts = append(parts, "arch "+strings.Join(w.Arch, "/"))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (w When) validate(where string) []string {
+	var p []string
+	for _, o := range w.OS {
+		if !IsPlatform(o) {
+			p = append(p, fmt.Sprintf("%s.os: unknown platform %q (expected one of %s)", where, o, strings.Join(Platforms, ", ")))
+		}
+	}
+	for _, a := range w.Arch {
+		if !IsArch(a) {
+			p = append(p, fmt.Sprintf("%s.arch: unknown architecture %q (expected Go's name, such as amd64 or arm64)", where, a))
+		}
+	}
+	return p
+}
+
+// StringList is a list of strings, written in YAML as a list or as a single
+// string.
+type StringList []string
+
+// UnmarshalYAML accepts a string or a list of strings.
+func (l *StringList) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		if n.Value == "" {
+			*l = nil
+		} else {
+			*l = StringList{n.Value}
+		}
+		return nil
+	case yaml.SequenceNode:
+		var s []string
+		if err := n.Decode(&s); err != nil {
+			return err
+		}
+		*l = s
+		return nil
+	default:
+		return fmt.Errorf("line %d: expected a string or a list of strings", n.Line)
+	}
+}
+
+func (l StringList) accepts(v string) bool {
+	if len(l) == 0 {
+		return true
+	}
+	for _, s := range l {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
+// DestFor returns the entry's destination on a machine running goos on
+// goarch, and whether the entry is installed there at all: its dest must
+// have a value for goos and its when rules must match.
+func (f File) DestFor(goos, goarch string) (string, bool) {
+	if !f.When.Matches(goos, goarch) {
+		return "", false
+	}
+	return f.Dest.For(goos)
 }
 
 // EffectiveMode returns the file's mode, defaulting to ModeManaged.
@@ -201,6 +312,7 @@ func (m *Module) validateFile(where string, f File) []string {
 		p = append(p, where+": dest is required")
 	}
 	p = append(p, f.Dest.validate(where+".dest")...)
+	p = append(p, f.When.validate(where+".when")...)
 
 	if f.Src == "" {
 		return append(p, where+": src is required")

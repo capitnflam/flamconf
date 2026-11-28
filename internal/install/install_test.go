@@ -23,6 +23,7 @@ type env struct {
 	vars     map[string]any
 	backup   bool
 	backups  string
+	goarch   string
 }
 
 const demoModule = `name: demo
@@ -54,6 +55,7 @@ func newEnv(t *testing.T, module string) *env {
 		backups:  filepath.Join(t.TempDir(), "backups"),
 		st:       &config.State{Modules: map[string][]config.InstalledFile{}},
 		vars:     map[string]any{"editor": "nvim"},
+		goarch:   "amd64",
 	}
 	writeFiles(t, e.reg, map[string]string{
 		"registry.yaml":        "name: r\n",
@@ -80,7 +82,7 @@ func requireSymlinks(t *testing.T) {
 }
 
 func (e *env) opts() Options {
-	return Options{GOOS: "linux", RenderedDir: e.rendered, Backup: e.backup, BackupsDir: e.backups}
+	return Options{GOOS: "linux", GOARCH: e.goarch, RenderedDir: e.rendered, Backup: e.backup, BackupsDir: e.backups}
 }
 
 func (e *env) modules(names ...string) []Module {
@@ -362,6 +364,48 @@ func TestDroppedFiles(t *testing.T) {
 		if _, _, ok := e.st.Owner(e.path(f)); ok {
 			t.Errorf("%s should no longer be tracked", f)
 		}
+	}
+}
+
+func TestWhenPicksFilesForTheMachine(t *testing.T) {
+	e := newEnv(t, `name: demo
+files:
+  - src: plain.conf
+    dest: ~/.conf
+    when: {arch: amd64}
+  - src: copied.conf
+    dest: ~/.conf
+    when: {arch: [arm64]}
+  - src: user.conf
+    dest: ~/.mac
+    when: {os: darwin}
+`)
+	e.install("demo")
+	if got, _ := os.ReadFile(e.path(".conf")); string(got) != "plain\n" {
+		t.Errorf("on amd64, .conf = %q, want the amd64 file", got)
+	}
+	if _, err := os.Lstat(e.path(".mac")); err == nil {
+		t.Error("a darwin-only file was installed on linux")
+	}
+
+	// The same machine moved to arm64: the link is replaced by the arm64 file.
+	e.goarch = "arm64"
+	e.install("demo")
+	if got, _ := os.ReadFile(e.path(".conf")); string(got) != "copied\n" {
+		t.Errorf("on arm64, .conf = %q, want the arm64 file", got)
+	}
+	if target, err := os.Readlink(e.path(".conf")); err != nil || !strings.HasSuffix(target, "copied.conf") {
+		t.Errorf("link target = %q, %v", target, err)
+	}
+
+	// No entry matches riscv64, so the tracked file is removed.
+	e.goarch = "riscv64"
+	p := e.install("demo")
+	if k := kinds(p); k[e.path(".conf")] != Remove {
+		t.Errorf("kinds = %v", k)
+	}
+	if _, err := os.Lstat(e.path(".conf")); err == nil {
+		t.Error(".conf should be removed when no entry matches")
 	}
 }
 

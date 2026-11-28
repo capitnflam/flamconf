@@ -107,7 +107,7 @@ Tools: zsh
 Variables:
   editor: Default editor (default: nvim)
 
-Files on linux:
+Files on linux/amd64:
   zshrc.tmpl -> ~/.zshrc [template, linked]
   zsh.d/ -> ~/.config/zsh [folder, linked]
   zshrc.user -> ~/.zshrc.user [copied only if missing, not tracked]
@@ -119,11 +119,14 @@ Suggested commands (flamconf does not run these):
 
 Shows a module: what it requires, its tools, its variables and their
 defaults, each file with where it goes and how it is installed, and its
-suggested commands, all for this platform.
+suggested commands, all for this platform and CPU architecture. A file
+limited by [`when`](registry.md#conditions) is shown with its rules, and only
+where they match.
 
 | Flag | Meaning |
 | --- | --- |
 | `--os <platform>` | Show as seen on `linux`, `darwin` or `windows`, such as `flamconf show nvim --os windows`. |
+| `--arch <arch>` | Show as seen on this CPU architecture, named as Go names it (`amd64`, `arm64`, ...), such as `flamconf show zsh --os darwin --arch arm64`. |
 
 ## `install`
 

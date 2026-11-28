@@ -69,6 +69,28 @@ func TestShowModule(t *testing.T) {
 	}
 }
 
+func TestShowFilesForArch(t *testing.T) {
+	isolate(t)
+	for _, tc := range []struct {
+		goos, goarch, want, not string
+	}{
+		{"darwin", "arm64", "brew/arm64.zsh -> ~/.config/zsh/brew.zsh [when os darwin, arch arm64, linked]", "brew/amd64.zsh"},
+		{"darwin", "amd64", "brew/amd64.zsh -> ~/.config/zsh/brew.zsh [when os darwin, arch amd64, linked]", "brew/arm64.zsh"},
+		{"linux", "arm64", "Files on linux/arm64:", "brew/"},
+	} {
+		out, err := run(t, "--registry", exampleRegistry, "show", "zsh", "--os", tc.goos, "--arch", tc.goarch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, tc.want) || strings.Contains(out, tc.not) {
+			t.Errorf("%s/%s: want %q and no %q in:\n%s", tc.goos, tc.goarch, tc.want, tc.not, out)
+		}
+	}
+	if _, err := run(t, "--registry", exampleRegistry, "show", "zsh", "--arch", "x86_64"); err == nil {
+		t.Error("expected an error for an unknown architecture")
+	}
+}
+
 func TestShowCopiedFile(t *testing.T) {
 	isolate(t)
 	out, err := run(t, "--registry", exampleRegistry, "show", "git")
