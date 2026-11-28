@@ -1,19 +1,19 @@
 {
-    "version": "0.2.0",
+    "version": "0.2.1",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/capitnflam/flamconf/releases/download/v0.2.0/flamconf_0.2.0_windows_amd64.zip",
+            "url": "https://github.com/capitnflam/flamconf/releases/download/v0.2.1/flamconf_0.2.1_windows_amd64.zip",
             "bin": [
                 "flamconf.exe"
             ],
-            "hash": "79d78da877be01c28464ddda5e3b9acc073d9c42cda47ec4c993ece564e30f28"
+            "hash": "9fbc571a3f603a410e11a9ac857cd6d0dd04c47dfd647b9c541384a8bf81b03c"
         },
         "arm64": {
-            "url": "https://github.com/capitnflam/flamconf/releases/download/v0.2.0/flamconf_0.2.0_windows_arm64.zip",
+            "url": "https://github.com/capitnflam/flamconf/releases/download/v0.2.1/flamconf_0.2.1_windows_arm64.zip",
             "bin": [
                 "flamconf.exe"
             ],
-            "hash": "67ed02b59cb6f52a2a679c89eb32f7b74e9d507546035730c03cde8c31c061f9"
+            "hash": "58189627fed95d80ea41af6e078ead1a109ad3fc5c181438931ca2154d2e8a28"
         }
     },
     "homepage": "https://github.com/capitnflam/flamconf",
