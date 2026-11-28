@@ -378,3 +378,10 @@ commands:
 and `flamconf doctor` prints them next to a missing tool. Only the command for
 the current platform is shown, and a command with no entry for it is left
 out.
+
+## Checking a registry
+
+`flamconf lint <folder>` checks a registry you are writing without installing
+anything: templates that don't parse, variables used but not declared (or
+declared but not used), and file entries with no `dest` for a platform the
+module supports. See [`lint`](commands.md#lint).

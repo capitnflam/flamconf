@@ -64,7 +64,7 @@ internal/secrets/    looking up template secrets (env, secrets file, command)
 internal/install/    planning and applying installs, tracking installed files, status
 internal/backup/     keeping files moved out of the way, and putting them back
 internal/diff/       unified diffs of text, for `flamconf diff`
-internal/doctor/     turning status and missing tools into findings, for `flamconf doctor`
+internal/doctor/     turning status and missing tools into findings, for `flamconf doctor`, and linting registries, for `flamconf lint`
 internal/editor/     finding the user's editor and opening files in it, for `flamconf edit`
 examples/registry/   a complete example registry, used by tests
 docs/                user documentation, linked from the README

@@ -1,6 +1,7 @@
 // Package doctor finds problems with what flamconf installed: files that
 // drifted from the registry, copies standing in for links, and tools the
-// modules expect that are not on PATH.
+// modules expect that are not on PATH. It also lints a registry for its
+// authors (see Lint).
 package doctor
 
 import (
