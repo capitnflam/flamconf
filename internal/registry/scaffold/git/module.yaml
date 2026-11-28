@@ -1,0 +1,13 @@
+# A module: the files it installs, and the answers it asks for once per machine.
+# See https://github.com/capitnflam/flamconf/blob/main/docs/registry.md
+name: git
+description: Git identity and aliases
+tools: [git]
+variables:
+  name:
+    prompt: Your full name
+  email:
+    prompt: Git email
+files:
+  - src: gitconfig.tmpl # a template, filled in with this machine's answers
+    dest: ~/.gitconfig
