@@ -5,6 +5,9 @@
 # in the README.
 
 FROM golang:1.24-bookworm AS build
+# The image only runs its own Go release (GOTOOLCHAIN=local); let it fetch
+# the newer one go.mod asks for, so a bump of go.mod never breaks the sandbox.
+ENV GOTOOLCHAIN=auto
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
