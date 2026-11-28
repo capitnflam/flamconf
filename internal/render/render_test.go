@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/capitnflam/flamconf/internal/secrets"
 )
 
 func testData(home string) Data {
@@ -18,6 +20,7 @@ func testData(home string) Data {
 
 func TestText(t *testing.T) {
 	t.Setenv("FLAMCONF_TEST_VAR", "from-env")
+	t.Setenv("FLAMCONF_SECRET_TOKEN", "hunter2")
 	for _, tc := range []struct {
 		name, text, want, wantErr string
 	}{
@@ -25,6 +28,8 @@ func TestText(t *testing.T) {
 		{name: "vars", text: "EDITOR={{ .Vars.editor }}", want: "EDITOR=nvim"},
 		{name: "typed var", text: "{{ if .Vars.work }}work{{ end }}", want: "work"},
 		{name: "env", text: `{{ env "FLAMCONF_TEST_VAR" }}`, want: "from-env"},
+		{name: "secret env", text: `{{ env "FLAMCONF_SECRET_TOKEN" }}`, wantErr: "secret"},
+		{name: "secret env any case", text: `{{ env "flamconf_secret_token" }}`, wantErr: "secret"},
 		{name: "crlf kept", text: "a\r\n{{ .OS }}\r\n", want: "a\r\nlinux\r\n"},
 		{name: "unknown var", text: "{{ .Vars.edtior }}", wantErr: "edtior"},
 		{name: "unknown field", text: "{{ .Shell }}", wantErr: "Shell"},
@@ -66,6 +71,7 @@ func TestDest(t *testing.T) {
 	home := t.TempDir()
 	abs := filepath.Join(t.TempDir(), "elsewhere")
 	t.Setenv("FLAMCONF_TEST_DIR", abs)
+	t.Setenv("FLAMCONF_SECRET_DIR", abs)
 	for _, tc := range []struct {
 		name, raw, want, wantErr string
 	}{
@@ -78,6 +84,7 @@ func TestDest(t *testing.T) {
 		{name: "relative", raw: ".zshrc", wantErr: "absolute"},
 		{name: "tilde user", raw: "~bob/.zshrc", wantErr: "absolute"},
 		{name: "empty env", raw: `{{ env "FLAMCONF_TEST_UNSET" }}/nvim`, wantErr: "FLAMCONF_TEST_UNSET is not set"},
+		{name: "secret env", raw: `{{ env "FLAMCONF_SECRET_DIR" }}/nvim`, wantErr: "secret"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := Dest(tc.raw, testData(home))
@@ -120,6 +127,8 @@ func TestIsTemplate(t *testing.T) {
 }
 
 func TestSecrets(t *testing.T) {
+	t.Setenv("FLAMCONF_TEST_TOKEN", "from-env")
+	t.Setenv("FLAMCONF_TEST_EMPTY", "")
 	data := testData("/home/flam")
 	data.Secrets = func(name string) (string, error) {
 		if name == "token" {
@@ -133,6 +142,8 @@ func TestSecrets(t *testing.T) {
 	}{
 		{name: "used", text: `token={{ secret "token" }}`, want: "token=s3cret", used: true},
 		{name: "not used", text: "{{ .OS }}", want: "linux"},
+		{name: "env value", text: `token={{ env "FLAMCONF_TEST_TOKEN" }}`, want: "token=from-env", used: true},
+		{name: "empty env", text: `token={{ env "FLAMCONF_TEST_EMPTY" }}`, want: "token="},
 		{name: "unknown", text: `{{ secret "nope" }}`, wantErr: "no secret nope"},
 		{name: "hidden from templates", text: `{{ if .Secrets }}visible{{ else }}hidden{{ end }}`, want: "hidden"},
 	} {
@@ -159,5 +170,11 @@ func TestSecrets(t *testing.T) {
 	}
 	if _, err := Dest(`~/{{ secret "token" }}`, data); err == nil {
 		t.Error("a dest must not use secrets")
+	}
+}
+
+func TestSecretEnvPrefix(t *testing.T) {
+	if SecretEnvPrefix != secrets.EnvPrefix {
+		t.Errorf("SecretEnvPrefix = %q, want secrets.EnvPrefix %q", SecretEnvPrefix, secrets.EnvPrefix)
 	}
 }
