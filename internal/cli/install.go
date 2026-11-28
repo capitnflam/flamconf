@@ -20,10 +20,11 @@ import (
 
 func newInstallCmd(opts *rootOptions) *cobra.Command {
 	var (
-		sets   []string
-		file   string
-		backup bool
-		dryRun bool
+		sets    []string
+		file    string
+		profile string
+		backup  bool
+		dryRun  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "install [module...]",
@@ -38,28 +39,33 @@ A variable is asked once and its answer saved; --set gives or changes one.
 
 --file reads the modules to install, and answers to their variables, from a
 YAML file, so the same setup can be installed again on any machine. Variables
-the file leaves out are asked as usual.
+the file leaves out are asked as usual. A file can hold profiles, each adding
+modules and answers for one kind of machine: --profile picks one, otherwise
+the profile whose hosts match this machine's hostname is used.
 
 flamconf never overwrites a file it did not create. If one is in the way,
 nothing is installed; --backup moves such files aside first.`,
 		Example: `  flamconf install zsh nvim
   flamconf install git --set git.email=me@example.com
   flamconf install --file machine.yaml
+  flamconf install --file machine.yaml --profile work
   flamconf install --dry-run`,
 		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runInstall(cmd, opts, args, sets, file, backup, dryRun)
+			return runInstall(cmd, opts, args, sets, file, profile, backup, dryRun)
 		},
 	}
 	cmd.Flags().StringArrayVar(&sets, "set", nil, "set a variable, as module.variable=value (repeatable)")
 	cmd.Flags().StringVarP(&file, "file", "f", "", "install the modules listed in this file, with its variable answers")
+	cmd.Flags().StringVarP(&profile, "profile", "p", "", "use this profile of the --file (default: the one matching this hostname)")
 	cmd.Flags().BoolVar(&backup, "backup", false, "move files that are in the way aside to <name>"+install.BackupSuffix)
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "show what would change without changing anything")
 	_ = cmd.MarkFlagFilename("file", "yaml", "yml")
+	_ = cmd.RegisterFlagCompletionFunc("profile", completeProfiles)
 	return cmd
 }
 
-func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file string, backup, dryRun bool) error {
+func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file, profile string, backup, dryRun bool) error {
 	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	reg, err := opts.loadRegistry()
 	if err != nil {
@@ -72,11 +78,29 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		return err
 	}
 
-	var inFile *config.InstallFile
+	goos := runtime.GOOS
+	facts, err := render.MachineFacts(goos)
+	if err != nil {
+		return err
+	}
+
+	var inFile *config.Selection
 	if file != "" {
-		if inFile, err = config.LoadInstallFile(file); err != nil {
+		f, err := config.LoadInstallFile(file)
+		if err != nil {
 			return err
 		}
+		if inFile, err = f.Select(profile, facts.Hostname); err != nil {
+			return fmt.Errorf("%s: %w", file, err)
+		}
+		switch {
+		case inFile.Host != "":
+			fmt.Fprintf(out, "Using profile %s (host %s matches %s).\n", inFile.Profile, facts.Hostname, inFile.Host)
+		case inFile.Profile != "":
+			fmt.Fprintf(out, "Using profile %s.\n", inFile.Profile)
+		}
+	} else if profile != "" {
+		return errors.New("--profile picks a profile of an install file; pass the file with --file")
 	}
 
 	names := args
@@ -111,11 +135,6 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		}
 	}
 
-	goos := runtime.GOOS
-	facts, err := render.MachineFacts(goos)
-	if err != nil {
-		return err
-	}
 	renderedDir, err := config.RenderedDir()
 	if err != nil {
 		return err
@@ -195,6 +214,20 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		}
 	}
 	return nil
+}
+
+// completeProfiles completes --profile with the profiles of the --file
+// given so far.
+func completeProfiles(cmd *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+	file, _ := cmd.Flags().GetString("file")
+	if file == "" {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	f, err := config.LoadInstallFile(file)
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	return f.ProfileNames(), cobra.ShellCompDirectiveNoFileComp
 }
 
 // parseSets reads --set module.variable=value flags. Each must name a

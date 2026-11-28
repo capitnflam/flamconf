@@ -68,11 +68,6 @@ func (s *Selection) ModuleNames() []string {
 	return sortedKeys(s.Modules)
 }
 
-// ModuleNames returns the file's top-level module names, sorted.
-func (f *InstallFile) ModuleNames() []string {
-	return sortedKeys(f.Modules)
-}
-
 // ProfileNames returns the file's profile names, sorted.
 func (f *InstallFile) ProfileNames() []string {
 	return sortedKeys(f.Profiles)

@@ -7,3 +7,16 @@ modules:
     vars:
       email: me@example.com
   nvim:          # no variables to answer
+
+# Profiles add modules and answers for one kind of machine. A machine whose
+# hostname matches one of `hosts` gets that profile; --profile picks one by
+# name instead, such as
+#   flamconf --registry examples/registry install --file examples/machine.yaml --profile work
+profiles:
+  work:
+    hosts: ["work-*", "WORKSTATION-??"]   # quote patterns, as YAML gives * and ? meanings
+    modules:
+      git:
+        vars:
+          email: me@work.example.com   # replaces the answer above
+      npm:       # needs the npm.token secret
