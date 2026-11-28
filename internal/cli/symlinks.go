@@ -43,5 +43,5 @@ func warnFallback(w io.Writer, plan *install.Plan, why error, done bool) {
 		what += " were installed as copies"
 	}
 	fmt.Fprintf(w, "\nwarning: %v\n", why)
-	fmt.Fprintf(w, "So %s (marked above). Edits to them don't reach the registry, so make changes there. Once symlinks work, `flamconf install` turns them back into links.\n", what)
+	fmt.Fprintf(w, "So %s (marked above). Edits to them don't reach the registry until you run `flamconf save`. Once symlinks work, `flamconf install` turns them back into links.\n", what)
 }

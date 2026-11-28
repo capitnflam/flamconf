@@ -211,8 +211,9 @@ Some programs don't handle symlinks well: they replace the link with a plain
 file when they save, or refuse to follow it. For those files, set
 `install: copy`. flamconf then installs a real copy (rendered, for a
 template) and still tracks it, updates it and removes it. Edits to a copy
-don't reach the registry, so make them in the registry instead; flamconf
-never overwrites a copy you edited.
+don't reach the registry until [`flamconf save`](commands.md#save) copies
+them there (a template's must be made in the template); flamconf never
+overwrites a copy you edited.
 
 Where symlinks can't be created (on Windows without Developer Mode, for
 example), flamconf installs copies instead and warns you. See
