@@ -112,7 +112,8 @@ show a module as another platform sees it.
 `requires` names modules that must be installed with this one.
 `flamconf install zsh` installs `git` first, then `zsh`. A module that
 requires an unknown module, or modules that require each other in a loop,
-are errors. A required module can only be
+make the registry invalid: every command that loads it, `list` and `doctor`
+included, reports the problem. A required module can only be
 [uninstalled](commands.md#uninstall) together with the modules that require
 it.
 

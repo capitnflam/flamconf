@@ -203,6 +203,67 @@ func TestUnknownRequirement(t *testing.T) {
 	}
 }
 
+func TestRequireLoops(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		requires map[string]string
+		want     []string
+	}{
+		{
+			name:     "no loop",
+			requires: map[string]string{"a": "[b, c]", "b": "[c]", "c": "[]"},
+		},
+		{
+			name:     "two modules",
+			requires: map[string]string{"a": "[b]", "b": "[a]"},
+			want:     []string{"loop: a -> b -> a"},
+		},
+		{
+			name:     "three modules, reported once",
+			requires: map[string]string{"x": "[y]", "y": "[z]", "z": "[x]", "w": "[y]"},
+			want:     []string{"loop: x -> y -> z -> x"},
+		},
+		{
+			name:     "two separate loops",
+			requires: map[string]string{"a": "[b]", "b": "[a]", "c": "[d]", "d": "[c]"},
+			want:     []string{"loop: a -> b -> a", "loop: c -> d -> c"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[string]string{"registry.yaml": "name: r\n"}
+			for name, deps := range tc.requires {
+				files[name+"/module.yaml"] = "name: " + name + "\nrequires: " + deps + "\nfiles: [{src: f, dest: ~/f}]\n"
+				files[name+"/f"] = ""
+			}
+			_, err := Load(writeRegistry(t, files))
+			if len(tc.want) == 0 {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			var verr *ValidationError
+			if !errors.As(err, &verr) {
+				t.Fatalf("error = %v, want a ValidationError", err)
+			}
+			var loops []string
+			for _, p := range verr.Problems {
+				if strings.Contains(p, "loop") {
+					loops = append(loops, p)
+				}
+			}
+			if len(loops) != len(tc.want) {
+				t.Fatalf("loop problems = %q, want %q", loops, tc.want)
+			}
+			for i, w := range tc.want {
+				if !strings.HasSuffix(loops[i], w) {
+					t.Errorf("problem %d = %q, want it to end with %q", i, loops[i], w)
+				}
+			}
+		})
+	}
+}
+
 func TestUnknownFieldIsRejected(t *testing.T) {
 	root := writeRegistry(t, map[string]string{
 		"registry.yaml": "name: r\n",
