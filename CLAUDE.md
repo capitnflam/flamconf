@@ -102,6 +102,13 @@ from main. Pushing a `v*` tag runs
 `.github/workflows/release.yml`, which publishes the release. Run `gofmt -w`
 on files you touch and make sure `go vet ./...` and `go test ./...` pass before committing.
 
+Every action the workflows use is pinned in `.github/workflows/actions.lock`,
+made by the `gh-actions-lock` extension and checked by
+`.github/workflows/actions-lock.yml`. After adding or changing a `uses:` line,
+run `gh actions-lock` and commit the result; where the extension can't run,
+the check's failed log ends with the update as a patch to apply. Dependabot,
+where it bumps actions, updates the lock in the same PR.
+
 ## Cross-platform rules
 
 - Use `path/filepath` for filesystem paths and `path` only for
