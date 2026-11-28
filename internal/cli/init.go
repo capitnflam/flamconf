@@ -21,7 +21,11 @@ func newInitCmd() *cobra.Command {
 
 A local folder is used where it is. Anything else is treated as a git URL and
 cloned, with its submodules, into flamconf's config folder. The registry is
-validated before the machine config is written.`,
+validated before the machine config is written.
+
+Running init again with the URL already cloned uses that clone as it is
+(` + "`flamconf update`" + ` pulls it). Another URL needs --force, which replaces the
+clone once the new one is cloned.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			source := args[0]
@@ -68,7 +72,7 @@ validated before the machine config is written.`,
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&force, "force", false, "replace an existing cloned registry")
+	cmd.Flags().BoolVar(&force, "force", false, "replace a registry cloned from another URL, or clone it again")
 	return cmd
 }
 
@@ -79,7 +83,12 @@ func cloneRegistry(cmd *cobra.Command, url string, force bool) (string, error) {
 	}
 	if _, err := os.Stat(dest); err == nil {
 		if !force {
-			return "", fmt.Errorf("a registry is already cloned at %s; pass --force to replace it", dest)
+			origin, err := registry.OriginURL(dest)
+			if err != nil || origin != url {
+				return "", fmt.Errorf("another registry is already cloned at %s; pass --force to replace it", dest)
+			}
+			fmt.Fprintf(cmd.ErrOrStderr(), "%s is already cloned at %s; using that clone (run `flamconf update` to pull it).\n", url, dest)
+			return dest, nil
 		}
 	}
 	if err := registry.Clone(url, dest, cmd.ErrOrStderr()); err != nil {

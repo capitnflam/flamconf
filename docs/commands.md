@@ -43,9 +43,13 @@ reported and not used. `init` warns about any git submodule folder that is
 empty. Running `init` again switches to another registry and keeps your
 installed modules and answers.
 
+Running `init` again with the URL that is already cloned uses that clone as
+it is; `flamconf update` pulls it. A different URL stops `init` unless you
+pass `--force`, because installed links point into the clone.
+
 | Flag | Meaning |
 | --- | --- |
-| `--force` | Replace a registry that is already cloned. Without it, `init` with a URL stops if there is one. |
+| `--force` | Replace a registry cloned from another URL, or clone the same one again. The old clone is replaced only once the new one is cloned, so a clone that fails leaves it as it was. |
 
 ## `list`
 

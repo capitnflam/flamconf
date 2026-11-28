@@ -39,6 +39,11 @@ func Clone(url, dest string, progress io.Writer) error {
 	return os.Rename(tmp, dest)
 }
 
+// OriginURL returns the URL the clone at dir was cloned from.
+func OriginURL(dir string) (string, error) {
+	return gitOut(dir, "remote", "get-url", "origin")
+}
+
 // Commit is one commit pulled into a registry clone.
 type Commit struct {
 	Hash    string // abbreviated

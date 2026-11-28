@@ -75,8 +75,20 @@ func TestInitClonesGitRegistry(t *testing.T) {
 	if want, _ := config.RegistryCloneDir(); cfg.Registry.Path != want {
 		t.Errorf("clone path = %s, want %s", cfg.Registry.Path, want)
 	}
-	if _, err := run(t, "init", url); err == nil || !strings.Contains(err.Error(), "--force") {
-		t.Errorf("second init without --force: error = %v", err)
+	out, err := run(t, "init", url)
+	if err != nil || !strings.Contains(out, "already cloned") {
+		t.Errorf("second init with the same URL should reuse the clone: %v\n%s", err, out)
+	}
+	other := t.TempDir()
+	if err := os.CopyFS(other, os.DirFS(exampleRegistry)); err != nil {
+		t.Fatal(err)
+	}
+	gitCommitAll(t, other)
+	if _, err := run(t, "init", fileURL(other)); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Errorf("init with another URL without --force: error = %v", err)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Source != url {
+		t.Errorf("refused init must keep the config, source = %s", cfg.Registry.Source)
 	}
 	if _, err := run(t, "init", "--force", url); err != nil {
 		t.Errorf("init --force: %v", err)
