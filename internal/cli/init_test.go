@@ -233,3 +233,55 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 		}
 	}
 }
+
+func TestInitBranch(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	isolate(t)
+	repo := t.TempDir()
+	if err := os.CopyFS(repo, os.DirFS(exampleRegistry)); err != nil {
+		t.Fatal(err)
+	}
+	gitCommitAll(t, repo)
+	git(t, repo, "checkout", "-q", "-b", "work")
+	writeFiles(t, repo, map[string]string{"tmux/module.yaml": "name: tmux\nfiles: [{src: tmux.conf, dest: ~/.tmux.conf}]\n", "tmux/tmux.conf": "\n"})
+	gitCommitAll(t, repo)
+	git(t, repo, "checkout", "-q", "-")
+	url := fileURL(repo)
+
+	out, err := run(t, "init", url, "--branch", "work")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "5 modules") {
+		t.Errorf("init --branch should use the branch's modules:\n%s", out)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Branch != "work" {
+		t.Errorf("branch = %q, want work", cfg.Registry.Branch)
+	}
+
+	// Init again without --branch keeps following it.
+	if out, err := run(t, "init", url); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Branch != "work" {
+		t.Errorf("after init without --branch, branch = %q, want work", cfg.Registry.Branch)
+	}
+
+	// Another branch needs --force.
+	git(t, repo, "branch", "other")
+	if _, err := run(t, "init", url, "--branch", "other"); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Errorf("init with another branch: error = %v", err)
+	}
+	if out, err := run(t, "init", url, "--branch", "other", "--force"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Branch != "other" {
+		t.Errorf("branch = %q, want other", cfg.Registry.Branch)
+	}
+
+	if _, err := run(t, "init", exampleRegistry, "--branch", "work"); err == nil {
+		t.Error("--branch with a local folder should fail")
+	}
+}

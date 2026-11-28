@@ -28,6 +28,7 @@ A command that fails prints `error: ...` and exits with status 1.
 
 ```sh
 flamconf init https://github.com/you/dotfiles
+flamconf init https://github.com/you/dotfiles --branch work
 flamconf init ~/dotfiles
 ```
 
@@ -37,6 +38,8 @@ Points this machine at a registry and saves it in the machine config.
 - Anything else is treated as a git URL and cloned, with its submodules,
   into the `registry` folder in flamconf's config folder (see
   [Where flamconf keeps its files](files.md#where-flamconf-keeps-its-files)).
+  The clone follows the repository's default branch, or the one named with
+  `--branch`, and `flamconf update` pulls that branch.
 
 The registry is checked before anything is saved, so an invalid registry is
 reported and not used. `init` warns about any git submodule folder that is
@@ -44,12 +47,14 @@ empty. Running `init` again switches to another registry and keeps your
 installed modules and answers.
 
 Running `init` again with the URL that is already cloned uses that clone as
-it is; `flamconf update` pulls it. A different URL stops `init` unless you
-pass `--force`, because installed links point into the clone.
+it is, still on its branch; `flamconf update` pulls it. A different URL, or
+a different `--branch`, stops `init` unless you pass `--force`, because
+installed links point into the clone.
 
 | Flag | Meaning |
 | --- | --- |
-| `--force` | Replace a registry cloned from another URL, or clone the same one again. The old clone is replaced only once the new one is cloned, so a clone that fails leaves it as it was. |
+| `--branch <name>` | Clone and follow this branch instead of the repository's default one. Only for git URLs. |
+| `--force` | Replace a registry cloned from another URL or branch, or clone the same one again. The old clone is replaced only once the new one is cloned, so a clone that fails leaves it as it was. |
 
 ## `list`
 

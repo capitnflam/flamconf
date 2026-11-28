@@ -108,6 +108,7 @@ registry:
   source: https://github.com/you/dotfiles
   path: /home/you/.config/flamconf/registry
   git: true
+  branch: work      # only when cloned with `init --branch`
 modules:
   git:
     vars:
