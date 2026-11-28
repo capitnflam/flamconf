@@ -20,7 +20,7 @@ import (
 //
 // Profiles let one file serve several kinds of machine: each adds modules
 // and answers on top of the top-level ones, and is picked by name or by the
-// machine's hostname.
+// machine's hostname. A machine can use several.
 //
 //	modules:
 //	  git:
@@ -45,7 +45,7 @@ type InstallFile struct {
 // Profile is a set of modules and answers for one kind of machine.
 type Profile struct {
 	// Hosts are hostname patterns (`*` and `?` wildcards, any case) that pick
-	// this profile when none is named.
+	// this profile when no profile is named.
 	Hosts []string `yaml:"hosts"`
 	// Modules are installed along with the file's top-level modules. An
 	// answer here replaces the top-level answer to the same variable.
@@ -54,13 +54,19 @@ type Profile struct {
 
 // Selection is what an install file gives one machine.
 type Selection struct {
-	// Profile is the profile used, or "" for none.
-	Profile string
-	// Host is the hostname pattern that picked Profile, or "" if it was
-	// named or none was used.
-	Host string
-	// Modules are the top-level modules merged with the profile's.
+	// Profiles are the profiles used, in the order they were applied, or
+	// none.
+	Profiles []UsedProfile
+	// Modules are the top-level modules merged with the profiles'.
 	Modules map[string]ModuleConfig
+}
+
+// UsedProfile is a profile a selection applied.
+type UsedProfile struct {
+	Name string
+	// Host is the hostname pattern that picked the profile, or "" if it was
+	// named.
+	Host string
 }
 
 // ModuleNames returns the selection's module names, sorted.
@@ -73,28 +79,40 @@ func (f *InstallFile) ProfileNames() []string {
 	return sortedKeys(f.Profiles)
 }
 
-// Select picks the modules and answers for a machine. A named profile is
-// used as is; otherwise the profile whose hosts match hostname, if any.
-// Matching more than one profile is an error, as is ending with no modules.
-func (f *InstallFile) Select(profile, hostname string) (*Selection, error) {
-	sel := &Selection{Profile: profile}
-	if profile != "" {
-		if _, ok := f.Profiles[profile]; !ok {
-			if len(f.Profiles) == 0 {
-				return nil, fmt.Errorf("no profile %q: the file has no profiles", profile)
+// Select picks the modules and answers for a machine: the top-level ones,
+// then each profile's on top.
+//
+// Named profiles are applied in the order given, so a later one's answer to
+// a variable replaces an earlier one's. With none named, every profile whose
+// hosts match hostname is applied; as nothing says which of them comes
+// first, two of them answering the same variable differently is an error
+// (naming them with --profile settles the order). Ending with no modules is
+// an error too.
+func (f *InstallFile) Select(profiles []string, hostname string) (*Selection, error) {
+	sel := &Selection{}
+	if len(profiles) > 0 {
+		seen := map[string]bool{}
+		for _, name := range profiles {
+			if _, ok := f.Profiles[name]; !ok {
+				if len(f.Profiles) == 0 {
+					return nil, fmt.Errorf("no profile %q: the file has no profiles", name)
+				}
+				return nil, fmt.Errorf("no profile %q; the file has %s", name, strings.Join(f.ProfileNames(), ", "))
 			}
-			return nil, fmt.Errorf("no profile %q; the file has %s", profile, strings.Join(f.ProfileNames(), ", "))
+			if seen[name] {
+				return nil, fmt.Errorf("profile %s is named twice", name)
+			}
+			seen[name] = true
+			sel.Profiles = append(sel.Profiles, UsedProfile{Name: name})
 		}
 	} else {
-		var matched []string
 		for _, name := range f.ProfileNames() {
 			if host, ok := f.Profiles[name].matches(hostname); ok {
-				matched = append(matched, name)
-				sel.Profile, sel.Host = name, host
+				sel.Profiles = append(sel.Profiles, UsedProfile{Name: name, Host: host})
 			}
 		}
-		if len(matched) > 1 {
-			return nil, fmt.Errorf("host %q matches profiles %s; pick one with --profile", hostname, strings.Join(matched, ", "))
+		if err := f.checkConflicts(sel.Profiles, hostname); err != nil {
+			return nil, err
 		}
 	}
 
@@ -102,8 +120,8 @@ func (f *InstallFile) Select(profile, hostname string) (*Selection, error) {
 	for name, mc := range f.Modules {
 		sel.Modules[name] = ModuleConfig{Vars: copyVars(mc.Vars)}
 	}
-	if sel.Profile != "" {
-		for name, mc := range f.Profiles[sel.Profile].Modules {
+	for _, p := range sel.Profiles {
+		for name, mc := range f.Profiles[p.Name].Modules {
 			merged := sel.Modules[name]
 			if merged.Vars == nil && len(mc.Vars) > 0 {
 				merged.Vars = map[string]any{}
@@ -121,6 +139,34 @@ func (f *InstallFile) Select(profile, hostname string) (*Selection, error) {
 		return nil, errors.New("no modules listed")
 	}
 	return sel, nil
+}
+
+// checkConflicts makes sure no two of the profiles a hostname matched answer
+// the same variable differently.
+func (f *InstallFile) checkConflicts(used []UsedProfile, hostname string) error {
+	type answer struct {
+		profile string
+		value   any
+	}
+	answers := map[string]answer{} // by module.variable
+	for _, p := range used {
+		mods := f.Profiles[p.Name].Modules
+		for _, mod := range sortedKeys(mods) {
+			for _, v := range sortedKeys(mods[mod].Vars) {
+				key, value := mod+"."+v, mods[mod].Vars[v]
+				prev, ok := answers[key]
+				if !ok {
+					answers[key] = answer{p.Name, value}
+					continue
+				}
+				if fmt.Sprint(prev.value) != fmt.Sprint(value) {
+					return fmt.Errorf("host %q matches profiles %s and %s, which answer %s differently; pick their order with --profile %s,%s (the last one wins)",
+						hostname, prev.profile, p.Name, key, prev.profile, p.Name)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // matches reports whether hostname, or its first label (before any dot),
