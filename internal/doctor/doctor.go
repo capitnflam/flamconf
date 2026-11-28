@@ -58,12 +58,16 @@ func Files(module string, files []install.FileStatus) []Finding {
 				continue
 			}
 			p.Severity = Warning
-			p.Message = "a copy, as symlinks can't be created; edits to it don't reach the registry"
+			p.Message = "a copy, as symlinks can't be created; edits to it don't reach the registry until you run `flamconf save`"
 			p.Fix = "once symlinks work, " + reinstall + " to turn it back into a link"
 		case install.Missing, install.Outdated, install.Broken, install.Dropped:
 			p.Fix = reinstall
 		case install.Edited, install.Replaced:
-			p.Fix = "bring your changes into the registry (see `flamconf diff`), then delete the file and " + reinstall
+			if f.Template {
+				p.Fix = "bring your changes into the template by hand (see `flamconf diff`), then delete the file and " + reinstall
+			} else {
+				p.Fix = fmt.Sprintf("run `flamconf save %s` to keep your changes in the registry, or delete the file and %s", module, reinstall)
+			}
 		case install.Retargeted:
 			p.Fix = "if flamconf should manage it again, delete the link and " + reinstall
 		case install.Blocked:
