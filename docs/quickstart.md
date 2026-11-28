@@ -88,7 +88,7 @@ Tools: git
 Variables:
   email: Git email
 
-Files on linux:
+Files on linux/amd64:
   gitconfig.tmpl -> ~/.gitconfig [template, linked]
 ```
 

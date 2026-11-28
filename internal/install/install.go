@@ -40,6 +40,9 @@ type Module struct {
 type Options struct {
 	// GOOS is the platform to install for.
 	GOOS string
+	// GOARCH is the CPU architecture to install for, matched against the
+	// `when.arch` rules of file entries.
+	GOARCH string
 	// RenderedDir is the folder rendered templates are written to.
 	RenderedDir string
 	// Backup moves files that are in the way into a new backup in
@@ -207,11 +210,11 @@ func Build(mods []Module, st *config.State, opts Options) (*Plan, error) {
 	return plan, nil
 }
 
-// expand lists the files a module installs on opts.GOOS.
+// expand lists the files a module installs on opts.GOOS and opts.GOARCH.
 func expand(m Module, opts Options) ([]item, error) {
 	var items []item
 	for i, f := range m.Files {
-		raw, ok := f.Dest.For(opts.GOOS)
+		raw, ok := f.DestFor(opts.GOOS, opts.GOARCH)
 		if !ok {
 			continue
 		}
