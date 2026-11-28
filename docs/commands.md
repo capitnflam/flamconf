@@ -286,6 +286,9 @@ module named does (a new variable is asked).
   the clone, so files you edit through them change the clone: commit and
   push those edits (or stash them) when `update` says the clone can't be
   fast-forwarded.
+- If the clone's folder was deleted, `update` clones it again from the URL
+  and branch given to `init`, then installs again, which fixes the installed
+  links that pointed into it. Other commands say so and stop until then.
 - A registry in a local folder, or one given with `--registry`, is yours to
   update, so `update` uses it as it is.
 
@@ -295,7 +298,7 @@ problem and run `flamconf install`.
 | Flag | Meaning |
 | --- | --- |
 | `--backup` | As for `install`. |
-| `-n`, `--dry-run` | Fetch and list the commits that would be pulled, without pulling them. |
+| `-n`, `--dry-run` | Fetch and list the commits that would be pulled, without pulling them (or say that the clone would be cloned again). |
 
 ## `uninstall`
 
