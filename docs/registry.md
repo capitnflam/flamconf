@@ -181,6 +181,13 @@ registry. Templates inside a tree are installed without their `.tmpl` suffix
 (`zsh.d/ls.zsh.tmpl` becomes `~/.config/zsh/ls.zsh`). Symlinks inside the
 registry are followed, and anything that isn't a regular file is skipped.
 
+A symlink in the registry, as a `src` or inside a tree, may point to another
+file of the same registry (or layer), such as one shared by two modules, but
+not out of it. Installing a file that leads elsewhere on the machine, such as
+to a key in `~/.ssh`, would copy or link it to the module's `dest`, and
+`save` and `edit` would write to it. `install`, `status`, `diff`, `save` and
+`edit` stop with an error naming the link instead.
+
 #### Destinations
 
 A `dest` must start with `~` (your home folder) or be an absolute path. Write

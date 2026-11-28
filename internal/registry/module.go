@@ -254,6 +254,31 @@ func (m *Module) SourcePath(f File) string {
 	return filepath.Join(m.Dir, filepath.FromSlash(strings.TrimSuffix(f.Src, "/")))
 }
 
+// CheckInside makes sure the registry file at path, once its links are
+// followed, is inside the registry the module comes from. A link in a
+// registry may point to another file of that registry, but not out of it:
+// installing would then copy or link a file from anywhere on the machine,
+// such as a key in ~/.ssh, and save and edit would write to it.
+func (m *Module) CheckInside(path string) error {
+	root := m.Root
+	if root == "" {
+		root = m.Dir
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
+	}
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(realRoot, real)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return fmt.Errorf("%s links outside the registry, to %s", path, real)
+	}
+	return nil
+}
+
 // SourceFiles returns the registry files of the entries the module installs
 // on goos and goarch, as absolute paths in the order of module.yaml, with
 // the regular files inside a folder tree in name order. A file shared by
@@ -276,6 +301,9 @@ func (m *Module) SourceFiles(goos, goarch string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := m.CheckInside(src); err != nil {
+			return nil, err
+		}
 		if !info.IsDir() {
 			add(src)
 			continue
@@ -287,6 +315,9 @@ func (m *Module) SourceFiles(goos, goarch string) ([]string, error) {
 			// Install follows links inside the registry, and skips
 			// anything that isn't a regular file.
 			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+				if err := m.CheckInside(path); err != nil {
+					return err
+				}
 				add(path)
 			}
 			return nil
