@@ -6,6 +6,7 @@ flamconf list                      list the registry's modules
 flamconf show <module>             show a module's files, variables and commands
 flamconf install [module...]       install modules, or bring installed ones up to date
 flamconf adopt <path>...           move existing files into the registry and install them back
+flamconf edit <module>             edit a module's files in your editor, then install it again
 flamconf status [module...]        show whether installed files match the registry
 flamconf diff [module...]          show what install would change, as diffs
 flamconf doctor [module...]        find problems with the installed modules
@@ -332,6 +333,52 @@ pull over changes you haven't committed.
 | `-m`, `--module <name>` | Add the files to this module, creating it if needed. Default: named after the first path. |
 | `--copy` | Install the files back as copies instead of links (`install: copy` in `module.yaml`). |
 | `-n`, `--dry-run` | Show what would be adopted, without changing anything. |
+
+## `edit`
+
+```sh
+flamconf edit zsh
+EDITOR="code --wait" flamconf edit nvim
+flamconf edit git --no-install
+```
+
+Opens the registry files a module installs on this machine in your editor
+(every file of a folder tree, and the files of `when` rules that match this
+machine), then, once the editor exits, installs the module again, as
+`flamconf install <module>` would: templates are rendered and copies updated
+with your changes. Linked files show your edits right away, since they point
+into the registry.
+
+```console
+$ flamconf edit git
+Editing 1 file of git with nvim ($EDITOR):
+  ~/dotfiles/git/gitconfig.tmpl
+
+Installing git again:
+git
+  updated   ~/.gitconfig (copy)
+```
+
+The editor is `$VISUAL`, then `$EDITOR`. Either may hold arguments, quoted
+like in a shell (`"C:\Program Files\Editor\editor.exe" --wait`), but it is
+never run through a shell. A graphical editor must wait until you close its
+files, as with `code --wait`, or flamconf installs before you have saved.
+With neither set, flamconf uses `nano`, or else `vi`, on Linux and macOS,
+and Notepad on Windows, opening one file after another.
+
+Nothing is installed if the editor exits with an error, if the module isn't
+installed on this machine (`edit` says how to install it), or with
+`--no-install`. Files that are `mode: once` are opened too, but your copy of
+them is never touched.
+
+The registry is changed in place. If it is a git repository, `edit` reminds
+you to commit and push your changes. For a registry cloned by
+`flamconf init`, do it before the next `flamconf update`, which doesn't pull
+over changes you haven't committed.
+
+| Flag | Meaning |
+| --- | --- |
+| `--no-install` | Only edit the files; don't install the module again. |
 
 ## `status`
 
