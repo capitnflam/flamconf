@@ -40,6 +40,7 @@ func NewRootCmd(version string) *cobra.Command {
 
 	cmd.AddCommand(
 		newInitCmd(),
+		newLayerCmd(),
 		newListCmd(opts),
 		newShowCmd(opts),
 		newInstallCmd(opts),

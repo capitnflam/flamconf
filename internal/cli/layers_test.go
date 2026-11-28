@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -165,5 +166,182 @@ func TestLayersFromMachineConfig(t *testing.T) {
 	out, err = run(t, "--registry", team, "show", "zsh")
 	if err != nil || !strings.Contains(out, "team zsh") {
 		t.Errorf("--registry: %v\n%s", err, out)
+	}
+}
+
+func TestLayerAddListRemove(t *testing.T) {
+	home := isolateHome(t)
+	team, personal := teamAndPersonal(t)
+	if out, err := run(t, "layer", "add", personal); err == nil || !strings.Contains(err.Error(), "flamconf init") {
+		t.Errorf("layer add before init: %v\n%s", err, out)
+	}
+	if out, err := run(t, "init", team); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := run(t, "install", "zsh"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	out, err := run(t, "layer", "add", personal)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{
+		`Added layer "personal" from ` + personal + ` (2 modules), on top of team.`,
+		"It overrides zsh (from team).",
+		"Run `flamconf install` to install zsh from it.",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	// Nothing changed on disk yet.
+	isLinkTo(t, filepath.Join(home, ".zshrc"), filepath.Join(team, "zsh", "zshrc"))
+	if out, err := run(t, "install"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	isLinkTo(t, filepath.Join(home, ".zshrc"), filepath.Join(personal, "zsh", "zshrc"))
+
+	out, err = run(t, "layer", "list")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if i, j := strings.Index(out, "personal  "), strings.Index(out, "team (base)"); i < 0 || j < i {
+		t.Errorf("layer list, want personal above team (base):\n%s", out)
+	}
+
+	if _, err := run(t, "layer", "add", personal); err == nil || !strings.Contains(err.Error(), "already used as layer personal") {
+		t.Errorf("adding it twice: %v", err)
+	}
+	if _, err := run(t, "layer", "add", team); err == nil || !strings.Contains(err.Error(), "already used as registry") {
+		t.Errorf("adding the base: %v", err)
+	}
+	if _, err := run(t, "layer", "remove", "team"); err == nil || !strings.Contains(err.Error(), "flamconf init") {
+		t.Errorf("removing the base: %v", err)
+	}
+
+	// zsh comes from the layer, so it can't go while zsh is installed.
+	_, err = run(t, "layer", "remove", "personal")
+	if err == nil || !strings.Contains(err.Error(), "provides installed module: zsh") || !strings.Contains(err.Error(), "flamconf uninstall zsh") {
+		t.Errorf("removing a layer in use: %v", err)
+	}
+	if out, err := run(t, "uninstall", "zsh", "git"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	out, err = run(t, "layer", "remove", "personal")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "is left as it is") {
+		t.Errorf("remove:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(personal, "registry.yaml")); err != nil {
+		t.Errorf("a local layer's folder must be kept: %v", err)
+	}
+	cfg, err := config.Load()
+	if err != nil || len(cfg.Layers) != 0 {
+		t.Errorf("layers after remove: %v, %v", cfg.Layers, err)
+	}
+}
+
+func TestLayerAddChecksTheLayersTogether(t *testing.T) {
+	isolate(t)
+	team, personal := teamAndPersonal(t)
+	if out, err := run(t, "init", team); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	clash := t.TempDir()
+	writeFiles(t, clash, map[string]string{
+		"registry.yaml": "name: team\n",
+	})
+	if _, err := run(t, "layer", "add", clash); err == nil || !strings.Contains(err.Error(), `both named "team"`) {
+		t.Errorf("same name: %v", err)
+	}
+	broken := t.TempDir()
+	writeFiles(t, broken, map[string]string{
+		"registry.yaml":   "name: broken\n",
+		"vim/module.yaml": "name: vim\nrequires: [emacs]\nfiles:\n  - src: vimrc\n    dest: ~/.vimrc\n",
+		"vim/vimrc":       "",
+	})
+	if _, err := run(t, "layer", "add", broken); err == nil || !strings.Contains(err.Error(), `requires unknown module "emacs"`) {
+		t.Errorf("unknown requirement: %v", err)
+	}
+	if out, err := run(t, "layer", "add", personal); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	// A new base registry must still hold what the layer requires.
+	other := t.TempDir()
+	writeFiles(t, other, map[string]string{"registry.yaml": "name: other\n"})
+	if _, err := run(t, "init", other); err == nil || !strings.Contains(err.Error(), `requires unknown module "git"`) {
+		t.Errorf("init under a layer needing git: %v", err)
+	}
+	if cfg, _ := config.Load(); cfg.Registry.Path != team {
+		t.Errorf("the failed init changed the base registry to %s", cfg.Registry.Path)
+	}
+	out, err := run(t, "init", team)
+	if err != nil || !strings.Contains(out, "Layers on top of it: personal.") {
+		t.Errorf("init again: %v\n%s", err, out)
+	}
+}
+
+func TestLayerAddGit(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	home := isolateHome(t)
+	team, personal := teamAndPersonal(t)
+	gitCommitAll(t, personal)
+	if out, err := run(t, "init", team); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if _, err := run(t, "layer", "add", team, "--branch", "x"); err == nil || !strings.Contains(err.Error(), "--branch is for git URLs") {
+		t.Errorf("--branch on a folder: %v", err)
+	}
+	out, err := run(t, "layer", "add", fileURL(personal))
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	clone, err := config.LayerCloneDir("personal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Layers) != 1 || !cfg.Layers[0].Git || cfg.Layers[0].Path != clone || cfg.Layers[0].Source != fileURL(personal) {
+		t.Fatalf("layers = %+v, want a git layer cloned to %s", cfg.Layers, clone)
+	}
+	if out, err := run(t, "install", "nvim"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	isLinkTo(t, filepath.Join(home, ".nvim.lua"), filepath.Join(clone, "nvim", "init.lua"))
+	if out, err := run(t, "uninstall", "nvim"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	out, err = run(t, "layer", "remove", "personal")
+	if err != nil || !strings.Contains(out, "deleted its clone") {
+		t.Fatalf("remove: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(clone); !os.IsNotExist(err) {
+		t.Errorf("the clone is still there: %v", err)
+	}
+}
+
+func TestCompleteLayers(t *testing.T) {
+	isolate(t)
+	team, personal := teamAndPersonal(t)
+	if got := complete(t, "layer", "remove", ""); len(got) != 0 {
+		t.Errorf("no layers: %v", got)
+	}
+	if out, err := run(t, "init", team); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := run(t, "layer", "add", personal); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := complete(t, "layer", "remove", "p"); len(got) != 1 || got[0] != "personal" {
+		t.Errorf("completions = %v, want [personal]", got)
 	}
 }

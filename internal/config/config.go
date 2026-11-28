@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -112,6 +113,35 @@ func LayersDir() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "layers"), nil
+}
+
+// LayerCloneDir returns the folder a git layer named name is cloned into.
+func LayerCloneDir(name string) (string, error) {
+	dir, err := LayersDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, folderName(name)), nil
+}
+
+// folderName turns a registry name into a folder name that is safe on
+// every OS: lowercase letters, digits, '.', '_' and '-', with anything
+// else replaced by '-'.
+func folderName(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('-')
+		}
+	}
+	s := strings.Trim(b.String(), "-.")
+	if s == "" {
+		return "layer"
+	}
+	return s
 }
 
 // RenderedDir returns the folder rendered templates are written to.
