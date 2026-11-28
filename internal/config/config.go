@@ -95,6 +95,16 @@ func RenderedDir() (string, error) {
 	return filepath.Join(dir, "rendered"), nil
 }
 
+// BackupsDir returns the folder that files moved out of the way by
+// `install --backup` are kept in, until `flamconf restore` puts them back.
+func BackupsDir() (string, error) {
+	dir, err := Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "backups"), nil
+}
+
 // ErrNotInitialized means this machine has no config yet.
 var ErrNotInitialized = errors.New("flamconf is not set up on this machine; run `flamconf init <registry>` or pass --registry")
 

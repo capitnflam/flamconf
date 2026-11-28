@@ -57,11 +57,12 @@ short overview in the README; keep them in sync with the code.
 ```
 cmd/flamconf/        main package, thin entry point
 internal/cli/        cobra commands, one file per command (+ _test.go)
-internal/config/     machine config, install state and flamconf's folders (registry clone, rendered templates)
+internal/config/     machine config, install state and flamconf's folders (registry clone, rendered templates, backups)
 internal/registry/   loading and validating registry.yaml and module.yaml
 internal/render/     filling templates and dest paths with machine facts and variables
 internal/secrets/    looking up template secrets (env, secrets file, command)
 internal/install/    planning and applying installs, tracking installed files, status
+internal/backup/     keeping files moved out of the way, and putting them back
 internal/diff/       unified diffs of text, for `flamconf diff`
 internal/doctor/     turning status and missing tools into findings, for `flamconf doctor`
 examples/registry/   a complete example registry, used by tests
