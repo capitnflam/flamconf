@@ -120,6 +120,7 @@ suggested commands, all for this platform.
 flamconf install zsh nvim                          # install modules
 flamconf install git --set git.email=me@example.com
 flamconf install --file machine.yaml               # the modules and answers in a file
+flamconf install -f machine.yaml --profile work    # with the file's work profile
 flamconf install --dry-run                         # what installing again would change
 flamconf install                                   # bring installed modules up to date
 ```
@@ -161,6 +162,7 @@ warns (see [Windows and the copy fallback](files.md#windows-and-the-copy-fallbac
 | --- | --- |
 | `--set module.variable=value` | Give or change a variable's answer without being asked. Repeat it for several. The module must be one being installed. |
 | `-f`, `--file <file>` | Install the modules listed in this [install file](#install-files), with its answers. Modules named on the command line are installed too. |
+| `-p`, `--profile <name>` | Use this [profile](#profiles) of the `--file`, instead of the one matching this machine's hostname. |
 | `--backup` | Rename files in the way to `<name>.flamconf-bak` instead of stopping. |
 | `-n`, `--dry-run` | Show what would change, without changing anything. |
 
@@ -192,6 +194,58 @@ registry doesn't have, an unknown field, or a variable listed with no value
 is an error, so a typo can't slip through. Keep secrets out of it: they
 belong in [secrets](registry.md#secrets). See
 [`examples/machine.yaml`](../examples/machine.yaml).
+
+#### Profiles
+
+One install file can set up different kinds of machine. Its top-level
+`modules` go on every machine; each profile under `profiles` adds modules and
+answers for one kind, and names the hostnames it is for:
+
+```yaml
+# machine.yaml
+modules:                 # every machine
+  git:
+    vars:
+      email: me@example.com
+  nvim:
+profiles:
+  work:
+    hosts: ["work-*", "WORKSTATION-??"]
+    modules:
+      git:
+        vars:
+          email: me@work.example.com   # replaces the top-level answer
+      npm:
+  server:
+    hosts: ["srv*"]
+    modules:
+      zsh:
+```
+
+```console
+$ flamconf install --file machine.yaml        # on work-laptop
+Using profile work (host work-laptop matches work-*).
+...
+$ flamconf install --file machine.yaml --profile server
+Using profile server.
+...
+```
+
+A machine gets the top-level modules plus those of at most one profile:
+
+- `--profile <name>` picks that profile, whatever the hostname.
+- Otherwise the profile with a `hosts` pattern matching the hostname is used.
+  Patterns take `*` (any characters) and `?` (one character), ignore case,
+  and match the whole hostname or its first part (`laptop` matches
+  `laptop.local`). Quote them, as YAML gives `*` and `?` their own meanings.
+  A hostname matching several profiles is an error: pick one with
+  `--profile`.
+- If no profile matches, only the top-level modules are installed. A file
+  with no top-level modules then stops and asks for `--profile`.
+
+A profile's answer to a variable replaces the top-level one; answers it
+leaves out are kept. Each profile must list at least one module, and
+`hosts` is optional, for profiles you only pick by name.
 
 ## `status`
 

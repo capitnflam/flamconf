@@ -285,3 +285,73 @@ func TestInstallFromFileWithNamedModules(t *testing.T) {
 		t.Errorf("both the file's and the named modules should be installed:\n%s", out)
 	}
 }
+
+func TestInstallFromFileProfile(t *testing.T) {
+	home := isolateHome(t)
+	t.Setenv("FLAMCONF_SECRET_NPM_TOKEN", "tok")
+	out, err := runWithInput(t, "Flam\n", "--registry", exampleRegistry, "install", "--file", exampleInstallFile, "--profile", "work")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "Using profile work.") {
+		t.Errorf("the profile should be named:\n%s", out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".gitconfig")); !strings.Contains(string(b), "email = me@work.example.com") {
+		t.Errorf("the profile's answer should win:\n%s", b)
+	}
+	for _, p := range []string{filepath.Join(home, ".npmrc"), filepath.Join(nvimDir(home), "init.lua")} {
+		if _, err := os.Lstat(p); err != nil {
+			t.Errorf("profile and top-level modules should both be installed: %v", err)
+		}
+	}
+}
+
+func TestInstallFromFileProfileByHostname(t *testing.T) {
+	isolateHome(t)
+	host, err := os.Hostname()
+	if err != nil || host == "" {
+		t.Skip("no hostname")
+	}
+	path := filepath.Join(t.TempDir(), "machine.yaml")
+	content := "modules:\n  nvim:\n" +
+		"profiles:\n" +
+		"  here:\n    hosts: [\"" + strings.ToUpper(host) + "\"]\n    modules:\n      git:\n        vars: {email: e, name: n}\n" +
+		"  elsewhere:\n    hosts: [no-such-host]\n    modules:\n      zsh:\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "--registry", exampleRegistry, "install", "--file", path, "--dry-run")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "Using profile here (host "+host+" matches ") {
+		t.Errorf("the matching profile should be named:\n%s", out)
+	}
+	if !strings.Contains(out, "git\n") || !strings.Contains(out, "nvim\n") || strings.Contains(out, "zsh\n") {
+		t.Errorf("only the matching profile's modules should be added:\n%s", out)
+	}
+}
+
+func TestInstallProfileErrors(t *testing.T) {
+	isolateHome(t)
+	path := filepath.Join(t.TempDir(), "machine.yaml")
+	if err := os.WriteFile(path, []byte("profiles:\n  work:\n    hosts: [no-such-host]\n    modules:\n      nvim:\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{"profile without file", []string{"--profile", "work"}, "pass the file with --file"},
+		{"unknown profile", []string{"--file", path, "--profile", "home"}, `no profile "home"; the file has work`},
+		{"no match and no modules", []string{"--file", path}, "pick one with --profile (work)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := run(t, append([]string{"--registry", exampleRegistry, "install"}, tc.args...)...)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("error = %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}
