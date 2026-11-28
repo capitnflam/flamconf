@@ -157,6 +157,11 @@ A file that isn't a template is linked straight to the registry, so editing
 the installed file edits the registry clone: commit and push from there
 (`~/.config/flamconf/registry` on Linux).
 
+Already have configs on this machine? `flamconf adopt ~/.vimrc` copies a
+file (or folder) into a new module of the registry and links it back, so
+you don't have to write the `module.yaml` yourself. See
+[`adopt`](commands.md#adopt).
+
 ## 6. Set up another machine
 
 Install flamconf, then:
