@@ -1,0 +1,333 @@
+# Commands
+
+```
+flamconf init <git-url | path>     point this machine at a registry
+flamconf list                      list the registry's modules
+flamconf show <module>             show a module's files, variables and commands
+flamconf install [module...]       install modules, or bring installed ones up to date
+flamconf status [module...]        show whether installed files match the registry
+flamconf diff [module...]          show what install would change, as diffs
+flamconf doctor [module...]        find problems with the installed modules
+flamconf update                    pull the registry and install again
+flamconf uninstall <module>...     remove the files of installed modules
+flamconf completion <shell>        print a shell completion script
+```
+
+`flamconf <command> --help` shows each command's flags. Every command
+takes:
+
+| Flag | Meaning |
+| --- | --- |
+| `--registry <path>` | Use the registry in this folder instead of the one set by `init`. |
+| `-h`, `--help` | Show help. |
+| `-v`, `--version` | Print flamconf's version (on `flamconf` itself). |
+
+A command that fails prints `error: ...` and exits with status 1.
+
+## `init`
+
+```sh
+flamconf init https://github.com/you/dotfiles
+flamconf init ~/dotfiles
+```
+
+Points this machine at a registry and saves it in the machine config.
+
+- A folder that exists is used where it is.
+- Anything else is treated as a git URL and cloned, with its submodules,
+  into the `registry` folder in flamconf's config folder (see
+  [Where flamconf keeps its files](files.md#where-flamconf-keeps-its-files)).
+
+The registry is checked before anything is saved, so an invalid registry is
+reported and not used. `init` warns about any git submodule folder that is
+empty. Running `init` again switches to another registry and keeps your
+installed modules and answers.
+
+| Flag | Meaning |
+| --- | --- |
+| `--force` | Replace a registry that is already cloned. Without it, `init` with a URL stops if there is one. |
+
+## `list`
+
+```console
+$ flamconf list
+MODULE  PLATFORMS     DESCRIPTION
+git     all           Git identity and aliases
+nvim    all           Neovim config
+zsh     linux,darwin  Zsh shell config
+```
+
+Lists the registry's modules. A module that doesn't support this platform is
+marked `(not for <os>)`.
+
+| Flag | Meaning |
+| --- | --- |
+| `--os <platform>` | List as seen on `linux`, `darwin` or `windows`. |
+
+## `show`
+
+```console
+$ flamconf show zsh
+zsh: Zsh shell config
+Platforms: linux, darwin
+Requires: git
+Tools: zsh
+
+Variables:
+  editor: Default editor (default: nvim)
+
+Files on linux:
+  zshrc.tmpl -> ~/.zshrc [template, linked]
+  zsh.d/ -> ~/.config/zsh [folder, linked]
+  zshrc.user -> ~/.zshrc.user [copied only if missing, not tracked]
+
+Suggested commands (flamconf does not run these):
+  Install zsh
+    sudo apt install zsh
+```
+
+Shows a module: what it requires, its tools, its variables and their
+defaults, each file with where it goes and how it is installed, and its
+suggested commands, all for this platform.
+
+| Flag | Meaning |
+| --- | --- |
+| `--os <platform>` | Show as seen on `linux`, `darwin` or `windows`, such as `flamconf show nvim --os windows`. |
+
+## `install`
+
+```sh
+flamconf install zsh nvim                          # install modules
+flamconf install git --set git.email=me@example.com
+flamconf install --file machine.yaml               # the modules and answers in a file
+flamconf install --dry-run                         # what installing again would change
+flamconf install                                   # bring installed modules up to date
+```
+
+Installs the named modules, after the modules they `require`. With no module
+named, it installs again the modules already on this machine, which brings
+them up to date with the registry.
+
+The first time a module is installed, flamconf asks for each of its
+[variables](registry.md#variables) (an empty answer takes the default) and
+saves the answers in the machine config, so they are asked only once.
+
+Before changing anything, flamconf checks every destination; if a file it
+didn't create is in the way, nothing is installed (see
+[Files in the way](files.md#files-in-the-way)). It then creates, updates and
+removes files, and lists each one:
+
+```console
+$ flamconf install zsh
+Default editor (zsh.editor) [nvim]:
+git
+  unchanged ~/.gitconfig (copy)
+zsh
+  created   ~/.zshrc -> ~/.config/flamconf/rendered/zsh/zshrc
+  created   ~/.config/zsh/aliases.zsh -> ~/dotfiles/zsh/zsh.d/aliases.zsh
+  created   ~/.config/zsh/ls.zsh -> ~/.config/flamconf/rendered/zsh/zsh.d/ls.zsh
+  created   ~/.zshrc.user (copy; yours from now on)
+
+Suggested commands (flamconf does not run these):
+  [zsh] Install zsh
+    sudo apt install zsh
+```
+
+At the end, it prints the modules' [suggested commands](registry.md#suggested-commands).
+It never runs them. Where symlinks can't be created, it installs copies and
+warns (see [Windows and the copy fallback](files.md#windows-and-the-copy-fallback)).
+
+| Flag | Meaning |
+| --- | --- |
+| `--set module.variable=value` | Give or change a variable's answer without being asked. Repeat it for several. The module must be one being installed. |
+| `-f`, `--file <file>` | Install the modules listed in this [install file](#install-files), with its answers. Modules named on the command line are installed too. |
+| `--backup` | Rename files in the way to `<name>.flamconf-bak` instead of stopping. |
+| `-n`, `--dry-run` | Show what would change, without changing anything. |
+
+### Install files
+
+To set up a machine the same way every time, list its modules and your
+answers in an install file, and pass it with `--file`:
+
+```yaml
+# machine.yaml
+modules:
+  git:
+    vars:
+      email: me@example.com    # git's `name` is not given, so it is asked
+  nvim:                        # a module with nothing to answer
+```
+
+```sh
+flamconf install --file machine.yaml
+```
+
+The file can answer all of a module's variables, some, or none: the ones it
+leaves out are asked (or saved answers are used), as for any install. So the
+file can hold what is the same everywhere and leave per-machine values to be
+asked. An answer in the file replaces a saved one, and `--set` beats both.
+
+Each answer is a single value, not a list or a map. A module or variable the
+registry doesn't have, an unknown field, or a variable listed with no value
+is an error, so a typo can't slip through. Keep secrets out of it: they
+belong in [secrets](registry.md#secrets). See
+[`examples/machine.yaml`](../examples/machine.yaml).
+
+## `status`
+
+```console
+$ flamconf status
+git
+  in sync     ~/.gitconfig (copy)
+zsh
+  in sync     ~/.zshrc (link)
+  out of date ~/.config/zsh/ls.zsh (the template's output changed; install updates it)
+  yours       ~/.zshrc.user (once; not managed)
+
+1 of 4 files needs attention.
+```
+
+Lists each file of the installed modules (or of the modules named), and how
+it compares with what `flamconf install` would put there. It changes nothing.
+
+| State | Meaning | What install does |
+| --- | --- | --- |
+| `in sync` | exactly what install would produce | nothing |
+| `missing` | not there | creates it |
+| `out of date` | a template's output or a copied file changed in the registry, or the entry now installs differently | updates it |
+| `broken` | the link is right, but its rendered copy is gone | puts it back |
+| `edited` | a copy flamconf installed was changed since | leaves it alone |
+| `replaced` | a link flamconf installed was replaced by a plain file (some apps do this when they save) | leaves it alone |
+| `retargeted` | a link flamconf installed now points somewhere else | leaves it alone |
+| `in the way` | a file flamconf did not create | leaves it alone, unless `--backup` |
+| `yours` | a `once` file that is there | leaves it alone |
+| `dropped` | a file flamconf installed that the module no longer lists | removes it, or stops tracking it if it changed |
+
+Templates are checked with the answers saved for this machine. A module with
+a variable that has no saved answer and no default can't be checked until you
+install it, and is reported as such.
+
+## `diff`
+
+```console
+$ flamconf diff git
+# git: out of date
+--- ~/.gitconfig (installed)
++++ ~/.gitconfig (after install)
+@@ -3,3 +3,4 @@
+ [alias]
+   st = status -sb
+   co = checkout
++  lg = log --oneline
+```
+
+Shows the same files as `status`, as unified diffs from what is installed now
+to what `flamconf install` would put there. A missing file shows as new, and
+a file install would remove as deleted. Files install won't overwrite (edited
+copies, replaced or retargeted links, files in the way) are shown too, with a
+note, so you can see what you would lose, or copy your changes back into the
+registry. A file rendered with a [secret](registry.md#secrets) is only named,
+never shown.
+
+Notes about modules that can't be checked go to standard error, so the output
+can be saved as a patch. It prints `No differences.` when everything matches.
+
+## `doctor`
+
+```console
+$ flamconf doctor
+git: ok
+nvim
+  problem: ~/.config/nvim/init.lua: missing
+    fix: run `flamconf install nvim`
+  problem: `nvim` is not on PATH
+    fix: install it; the module suggests:
+      brew install neovim
+
+error: found 2 problems
+```
+
+Checks the installed modules (or the modules named) and lists what needs
+fixing, with what to do about each:
+
+- files that drifted from the registry, in any `status` state other than
+  `in sync` or `yours`;
+- files installed as copies because symlinks can't be created, and whether
+  symlinks can be created now (warnings);
+- the [`tools`](registry.md#tools) a module lists that aren't on `PATH`, with
+  the module's suggested commands to install them;
+- modules that can't be checked, such as one no longer in the registry.
+
+It changes nothing. It exits with status 1 when it finds a problem, so it can
+run in scripts; warnings alone don't fail it.
+
+## `update`
+
+```sh
+flamconf update
+flamconf update --dry-run
+```
+
+Pulls the latest registry, lists the commits and files it brought, then
+installs the modules on this machine again, as `flamconf install` with no
+module named does (a new variable is asked).
+
+- A registry cloned by `init` is fast-forwarded to its upstream, with its
+  submodules. flamconf never merges or rebases. Installed links point into
+  the clone, so files you edit through them change the clone: commit and
+  push those edits (or stash them) when `update` says the clone can't be
+  fast-forwarded.
+- A registry in a local folder, or one given with `--registry`, is yours to
+  update, so `update` uses it as it is.
+
+If the pull works but installing fails, the registry stays updated: fix the
+problem and run `flamconf install`.
+
+| Flag | Meaning |
+| --- | --- |
+| `--backup` | As for `install`. |
+| `-n`, `--dry-run` | Fetch and list the commits that would be pulled, without pulling them. |
+
+## `uninstall`
+
+```sh
+flamconf uninstall nvim
+flamconf uninstall zsh git --dry-run
+```
+
+Removes the files flamconf installed for the named modules, the rendered
+copies of their templates, and their saved answers. It works from what
+flamconf recorded installing, so a module can be uninstalled after it was
+removed from the registry.
+
+Nothing you changed is lost: a copy you edited, or a link an app replaced
+with a plain file, is left where it is and no longer tracked. `once` files
+are yours, and are never touched. Folders flamconf created for a folder tree
+are left in place.
+
+A module that another installed module `requires` can only be uninstalled
+together with it:
+
+```console
+$ flamconf uninstall git
+error: zsh requires git; uninstall those modules too, by naming them
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `-n`, `--dry-run` | Show what would be removed, without removing anything. |
+
+## `completion`
+
+```sh
+flamconf completion bash
+flamconf completion zsh
+flamconf completion fish
+flamconf completion powershell
+```
+
+Prints a completion script for the shell. It completes commands, flags,
+module names from your registry, installed modules for `uninstall`, and
+platforms for `--os`. See [Shell completions](install.md#shell-completions)
+for where to put it. `--no-descriptions` leaves out the module descriptions
+shown next to each name.

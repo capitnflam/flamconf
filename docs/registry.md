@@ -1,0 +1,330 @@
+# Registry reference
+
+A **registry** is where you keep your configs: a git repo or a local folder
+holding a `registry.yaml` and one folder per **module**. A module is a set of
+files that install together, such as your zsh config, described by its
+`module.yaml`. [`examples/registry`](../examples/registry) is a complete
+registry using every feature below.
+
+## Layout
+
+```
+my-dotfiles/
+  registry.yaml
+  git/
+    module.yaml
+    gitconfig.tmpl
+  zsh/
+    module.yaml
+    zshrc.tmpl
+    zshrc.user
+    zsh.d/
+      aliases.zsh
+      ls.zsh.tmpl
+```
+
+Every folder at the top of the registry that holds a `module.yaml` is a
+module. Other folders, and folders whose name starts with `.` (such as
+`.git`), are ignored. The module's name comes from its `module.yaml`, not
+from the folder name, and two modules can't share a name.
+
+A module folder can be a git submodule, so a module can live in its own repo.
+`flamconf init` clones a git registry with its submodules, and `update` pulls
+them. For a registry in a local folder, run
+`git submodule update --init --recursive` there yourself; `init` warns about
+any submodule folder that is still empty.
+
+## `registry.yaml`
+
+```yaml
+name: my-dotfiles                 # required
+description: My configs           # optional
+```
+
+## `module.yaml`
+
+```yaml
+name: zsh
+description: Zsh shell config
+platforms: [linux, darwin]
+requires: [git]
+tools: [zsh]
+variables:
+  editor:
+    prompt: Default editor
+    default: nvim
+files:
+  - src: zshrc.tmpl
+    dest: ~/.zshrc
+  - src: zsh.d/
+    dest: ~/.config/zsh
+  - src: zshrc.user
+    dest: ~/.zshrc.user
+    mode: once
+commands:
+  - description: Install zsh
+    run:
+      linux: sudo apt install zsh
+      darwin: brew install zsh
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `name` | yes | The module's name: lowercase letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `description` | no | One line, shown by `list` and `show`. |
+| `platforms` | no | The platforms the module supports: `linux`, `darwin`, `windows`. Omit it for all of them. See [Platforms](#platforms). |
+| `requires` | no | Other modules installed before this one, and with it. See [Requiring other modules](#requiring-other-modules). |
+| `tools` | no | Programs the module's files are for. See [Tools](#tools). |
+| `variables` | no | Values asked once per machine and used in templates. See [Variables](#variables). |
+| `files` | yes | What to install, at least one entry. See [Files](#files). |
+| `commands` | no | Commands flamconf suggests you run. See [Suggested commands](#suggested-commands). |
+
+An unknown field is an error, so a typo can't be silently ignored. flamconf
+checks the whole registry whenever it loads it and lists every problem at
+once, so you can fix them in one pass.
+
+### Platforms
+
+Platforms are named as Go names them: `linux`, `darwin` (macOS) and
+`windows`. A module with `platforms` can't be installed on other platforms,
+and `list` marks it `(not for <os>)` there.
+
+Several fields take either **one value for every platform**, or **a map keyed
+by platform**:
+
+```yaml
+dest: ~/.config/nvim              # the same everywhere
+
+dest:                             # per platform
+  linux: ~/.config/nvim
+  darwin: ~/.config/nvim
+  windows: '{{ env "LOCALAPPDATA" }}/nvim'
+```
+
+A platform missing from the map skips that entry on that platform. This works
+for `dest`, `run` and each entry of `tools`.
+
+`flamconf list --os <platform>` and `flamconf show <module> --os <platform>`
+show a module as another platform sees it.
+
+### Requiring other modules
+
+`requires` names modules that must be installed with this one.
+`flamconf install zsh` installs `git` first, then `zsh`. A module that
+requires an unknown module, or modules that require each other in a loop,
+are errors. A required module can only be
+[uninstalled](commands.md#uninstall) together with the modules that require
+it.
+
+### Variables
+
+A variable is a value your templates need that differs between machines or
+people, such as your git email.
+
+```yaml
+variables:
+  email:
+    prompt: Git email             # required: the question flamconf asks
+  editor:
+    prompt: Default editor
+    default: nvim                 # optional: used when the answer is empty
+```
+
+The first time a module is installed, flamconf asks for each variable. An
+empty answer takes the default, and a variable with no default must be
+answered. Answers are saved in the machine config, so they are asked only
+once. For each variable flamconf uses, in order: `--set module.name=value`,
+the [install file](commands.md#install-files), the saved answer, your answer,
+then the default.
+
+Templates read a variable as `{{ .Vars.email }}`. Using a variable the module
+doesn't declare is an error, so a typo stops the install instead of writing an
+empty value.
+
+### Files
+
+Each entry of `files` installs one file, or a whole folder tree.
+
+```yaml
+files:
+  - src: gitconfig.tmpl           # required: path inside the module folder
+    dest: ~/.gitconfig            # required: where it goes
+    mode: managed                 # managed (default) or once
+    install: link                 # link (default) or copy
+```
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `src` | path | A file or folder inside the module folder, with `/` between folders. It must exist and can't point outside the module folder. |
+| `dest` | path, or map by platform | Where it is installed. See [Destinations](#destinations). |
+| `mode` | `managed` (default), `once` | Who owns the file. See [Once-only files](#once-only-files). |
+| `install` | `link` (default), `copy` | How a managed file is installed. See [Links and copies](#links-and-copies). |
+
+Two entries, in the same module or in different ones, can't install to the
+same destination.
+
+#### Single files and folder trees
+
+When `src` is a file, it is installed at `dest`. A template keeps the name
+you give in `dest`, so `src: gitconfig.tmpl` with `dest: ~/.gitconfig`
+installs `~/.gitconfig`.
+
+When `src` is a folder (write it with a trailing `/`, such as `zsh.d/`), its
+whole tree is installed under `dest`, file by file: flamconf creates real
+folders at the destination and installs each file inside them. It never links
+the folder itself, so files an app writes next to yours stay out of the
+registry. Templates inside a tree are installed without their `.tmpl` suffix
+(`zsh.d/ls.zsh.tmpl` becomes `~/.config/zsh/ls.zsh`). Symlinks inside the
+registry are followed, and anything that isn't a regular file is skipped.
+
+#### Destinations
+
+A `dest` must start with `~` (your home folder) or be an absolute path. Write
+it with `/`; flamconf turns that into `\` on Windows.
+
+A `dest` is a [template](#templates) too, so it can use the machine facts,
+the module's variables and `env`, such as `'{{ env "LOCALAPPDATA" }}/nvim'`.
+In a `dest`, `env` fails if the variable isn't set, instead of quietly
+producing a path like `/nvim`. A `dest` can't use secrets. Quote a `dest`
+that starts with `{{`, as YAML would otherwise read it as a map.
+
+#### Links and copies
+
+A managed file is a **symlink** by default, so editing the installed file
+edits the registry, ready to commit. A plain file links straight to the file
+in the registry. A template is rendered into flamconf's `rendered` folder,
+and the installed file links to that rendered copy: change the template in
+the registry, not the rendered file, which the next install overwrites.
+
+Some programs don't handle symlinks well: they replace the link with a plain
+file when they save, or refuse to follow it. For those files, set
+`install: copy`. flamconf then installs a real copy (rendered, for a
+template) and still tracks it, updates it and removes it. Edits to a copy
+don't reach the registry, so make them in the registry instead; flamconf
+never overwrites a copy you edited.
+
+Where symlinks can't be created (on Windows without Developer Mode, for
+example), flamconf installs copies instead and warns you. See
+[How files are installed](files.md).
+
+#### Once-only files
+
+`mode: once` is for a file that is yours after it is created, such as a
+`~/.zshrc.user` that your managed `~/.zshrc` sources for per-machine
+settings. flamconf copies it only if nothing is at `dest`, and never tracks,
+updates or removes it afterwards. It is always a plain copy, so your edits
+never change the registry; `install: link` is an error on a `once` entry. A
+`once` folder tree creates each of its files that is missing.
+
+### Templates
+
+A file whose name ends in `.tmpl` is rendered with Go's
+[`text/template`](https://pkg.go.dev/text/template) before it is installed.
+A template sees:
+
+| Field | Value |
+| --- | --- |
+| `{{ .OS }}` | `linux`, `darwin` or `windows` |
+| `{{ .Arch }}` | CPU architecture, such as `amd64` or `arm64` |
+| `{{ .Hostname }}` | the machine's name |
+| `{{ .User }}` | your login name (without the domain, on Windows) |
+| `{{ .Home }}` | your home folder |
+| `{{ .Module }}` | the module's name |
+| `{{ .Vars.name }}` | the module's variable `name` |
+| `{{ env "NAME" }}` | the environment variable `NAME`, or nothing if it isn't set |
+| `{{ secret "name" }}` | the secret `name`, from this machine (see [Secrets](#secrets)) |
+
+All of `text/template` works: `if`, `eq`, `range`, and `{{-` / `-}}` to trim
+whitespace.
+
+```
+[user]
+  name = {{ .Vars.name }}
+{{- if eq .OS "windows" }}
+[core]
+  autocrlf = true
+{{- end }}
+```
+
+A rendered file keeps the template's permissions, unless it used a secret.
+
+### Secrets
+
+A template can use a secret, such as an API token, with `{{ secret "name" }}`:
+
+```
+//registry.npmjs.org/:_authToken={{ secret "npm.token" }}
+```
+
+Secrets never go in the registry. Each machine provides its own, and flamconf
+looks for each one in this order:
+
+1. The environment variable `FLAMCONF_SECRET_<NAME>`: the name in capitals,
+   with `.` and `-` turned into `_`. `npm.token` is
+   `FLAMCONF_SECRET_NPM_TOKEN`.
+2. `secrets.yaml` in flamconf's config folder (see
+   [Where flamconf keeps its files](files.md#where-flamconf-keeps-its-files)),
+   as `name: value` pairs. Only you may read it: on Linux and macOS flamconf
+   refuses a file others can read, so run `chmod 600` on it.
+
+   ```yaml
+   npm.token: npm_abc123
+   ```
+
+3. A command set in the machine config (`config.yaml`), such as your password
+   manager's CLI. `{name}` in an argument is replaced by the secret's name;
+   with no `{name}`, the name is added at the end. Its output, without the
+   final newline, is the secret. It runs directly, not through a shell, and
+   can ask you to unlock.
+
+   ```yaml
+   secrets:
+     command: [pass, show, "dotfiles/{name}"]
+     # or: [op, read, "op://Private/{name}/credential"]
+   ```
+
+A secret found nowhere stops the install, naming where it can go. Secret names
+are letters, digits, `.`, `_` and `-`.
+
+A file rendered with a secret is written readable only by you (mode `0600`,
+which Windows ignores): both the rendered copy a link points to, and any
+copy. `flamconf diff` doesn't show such files' contents, only that they
+differ. `status`, `diff` and `doctor` render templates as install does, so
+they look secrets up too. The secrets command comes only from your machine
+config, never from the registry: a module still can't make flamconf run
+anything. See [`examples/registry/npm`](../examples/registry/npm).
+
+### Tools
+
+`tools` names the programs the module's files are for:
+
+```yaml
+tools:
+  - git
+  - linux: fdfind                 # named differently on each platform
+    darwin: fd
+```
+
+flamconf doesn't install them. `flamconf show` lists them, and
+`flamconf doctor` reports the ones it can't find on your `PATH`, with the
+module's suggested commands to install them.
+
+### Suggested commands
+
+flamconf never runs commands from a registry: there are no install hooks.
+Instead, a module can list commands for you to run, such as installing the
+program its files are for:
+
+```yaml
+commands:
+  - description: Install Neovim   # optional
+    run:                          # required: one string, or a map by platform
+      linux: sudo apt install neovim
+      darwin: brew install neovim
+      windows: winget install Neovim.Neovim
+```
+
+`flamconf show` lists them, `flamconf install` prints them when it's done,
+and `flamconf doctor` prints them next to a missing tool. Only the command for
+the current platform is shown, and a command with no entry for it is left
+out.
