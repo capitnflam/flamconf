@@ -18,7 +18,7 @@ takes:
 
 | Flag | Meaning |
 | --- | --- |
-| `--registry <path>` | Use the registry in this folder instead of the one set by `init`. |
+| `--registry <folder>` | Use the registry in this folder instead of the one set by `init`. |
 | `-h`, `--help` | Show help. |
 | `-v`, `--version` | Print flamconf's version (on `flamconf` itself). |
 

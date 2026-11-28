@@ -97,3 +97,15 @@ func TestBadOSFlag(t *testing.T) {
 		t.Error("expected an error for an unknown platform")
 	}
 }
+
+func TestHelpShowsRegistryFlag(t *testing.T) {
+	isolate(t)
+	out, err := run(t, "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "--registry folder   use the registry in folder instead of the one set by flamconf init"
+	if !strings.Contains(out, want) {
+		t.Errorf("help does not contain %q:\n%s", want, out)
+	}
+}

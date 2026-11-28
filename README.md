@@ -80,7 +80,7 @@ flamconf uninstall nvim                         # remove a module's files
 flamconf completion zsh                         # shell completions
 ```
 
-Any command can use a registry folder directly with `--registry <path>`
+Any command can use a registry folder directly with `--registry <folder>`
 instead of the one set by `init`.
 
 ## Documentation

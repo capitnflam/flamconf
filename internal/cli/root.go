@@ -27,7 +27,9 @@ func NewRootCmd(version string) *cobra.Command {
 		SilenceErrors: true,
 	}
 	cmd.PersistentFlags().StringVar(&opts.registryPath, "registry", "",
-		"use the registry in this folder instead of the one set by `flamconf init`")
+		// Backticks in a flag's usage name its value in help, so the
+		// placeholder is `folder`, not a command name.
+		"use the registry in `folder` instead of the one set by flamconf init")
 	_ = cmd.MarkPersistentFlagDirname("registry")
 
 	cmd.AddCommand(
