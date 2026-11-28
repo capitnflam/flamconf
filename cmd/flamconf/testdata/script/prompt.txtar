@@ -1,0 +1,36 @@
+# The first install asks for each variable, an empty answer taking the
+# default, and saves the answers so a later install doesn't ask again.
+
+stdin answers
+exec flamconf --registry registry install app
+stdout 'Your name \(app.name\): '
+stdout 'Shell \(app.shell\) \[sh\]: '
+cmp home/.app want/app
+
+# Answers are saved: installing again asks nothing.
+exec flamconf --registry registry install app
+! stdout 'Your name'
+cmp home/.app want/app
+
+-- answers --
+Ada
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+variables:
+  name:
+    prompt: Your name
+  shell:
+    prompt: Shell
+    default: sh
+files:
+  - src: app.tmpl
+    dest: ~/.app
+-- registry/app/app.tmpl --
+name={{ .Vars.name }}
+shell={{ .Vars.shell }}
+-- want/app --
+name=Ada
+shell=sh

@@ -1,0 +1,38 @@
+# Where symlinks can't be created, install puts copies in place of links,
+# warns and names each one. Once symlinks work, install turns them back into
+# links.
+
+env FLAMCONF_E2E_NO_SYMLINKS=1
+exec flamconf --registry registry install app
+stdout 'copy, as symlinks can''t be created'
+stderr 'warning: can''t create symlinks'
+stderr 'were installed as copies'
+isfile home/.app.conf
+cmp home/.app.conf registry/app/app.conf
+isfile home/.config/app/theme
+cmp home/.config/app/theme registry/app/app.d/theme
+
+exec flamconf --registry registry doctor
+stdout 'warning'
+
+# The rest needs symlinks that work.
+[!symlinks] stop
+env FLAMCONF_E2E_NO_SYMLINKS=
+exec flamconf --registry registry install
+! stderr 'warning: can''t create symlinks'
+islink home/.app.conf registry/app/app.conf
+islink home/.config/app/theme registry/app/app.d/theme
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: app.conf
+    dest: ~/.app.conf
+  - src: app.d/
+    dest: ~/.config/app
+-- registry/app/app.conf --
+key = value
+-- registry/app/app.d/theme --
+dark

@@ -1,0 +1,89 @@
+# init points this machine at a local registry, then install puts each kind
+# of file in place: links, a rendered template, a folder tree, a copy and a
+# once-only file.
+
+[!symlinks] skip 'needs symlinks'
+
+exec flamconf init registry
+stdout 'Using registry "e2e"'
+
+exec flamconf install shell --set shell.editor=vim
+stdout 'created'
+
+# A plain file is linked to the registry.
+islink home/.aliases registry/shell/aliases
+
+# A template is rendered into flamconf's rendered folder, and linked there.
+islink home/.shellrc $CONFIG/rendered/shell/shellrc
+cmp home/.shellrc want/shellrc
+
+# A folder tree is real folders holding links, one per file.
+isfile home/.config/shell/nothing-here
+! islink home/.config/shell
+islink home/.config/shell/a.sh registry/shell/shell.d/a.sh
+islink home/.config/shell/sub/b.sh registry/shell/shell.d/sub/b.sh
+
+# install: copy makes a real copy.
+isfile home/.tool.conf
+cmp home/.tool.conf registry/shell/tool.conf
+
+# mode: once copies the file only if it is missing.
+isfile home/.shellrc.user
+cmp home/.shellrc.user registry/shell/shellrc.user
+
+exec flamconf status
+stdout 'in sync'
+! stdout 'missing|out of date'
+
+# Installing again changes nothing, and leaves the once-only file alone.
+cp want/edited home/.shellrc.user
+exec flamconf install
+stdout 'unchanged'
+! stdout 'created|updated'
+cmp home/.shellrc.user want/edited
+
+# A changed answer renders the template again.
+exec flamconf install shell --set shell.editor=nano
+grep 'EDITOR=nano' home/.shellrc
+
+-- home/.config/shell/nothing-here --
+an app's own file, next to the linked ones
+-- registry/registry.yaml --
+name: e2e
+-- registry/shell/module.yaml --
+name: shell
+description: A shell config
+variables:
+  editor:
+    prompt: Editor
+files:
+  - src: shellrc.tmpl
+    dest: ~/.shellrc
+  - src: aliases
+    dest: ~/.aliases
+  - src: shell.d/
+    dest: ~/.config/shell
+  - src: tool.conf
+    dest: ~/.tool.conf
+    install: copy
+  - src: shellrc.user
+    dest: ~/.shellrc.user
+    mode: once
+-- registry/shell/shellrc.tmpl --
+export EDITOR={{ .Vars.editor }}
+# {{ .Module }}
+-- registry/shell/aliases --
+alias ll='ls -l'
+-- registry/shell/shell.d/a.sh --
+echo a
+-- registry/shell/shell.d/sub/b.sh --
+echo b
+-- registry/shell/tool.conf --
+setting = 1
+-- registry/shell/shellrc.user --
+# yours
+-- want/shellrc --
+export EDITOR=vim
+# shell
+-- want/edited --
+# edited by me
