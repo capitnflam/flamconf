@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -56,13 +57,15 @@ func Run(ctx context.Context, roots []string, opts Options) error {
 		}
 	}
 
-	// A buffer lets events wait while Changed runs, instead of holding up
-	// the OS's queue of them.
-	w, err := fsnotify.NewBufferedWatcher(1024)
+	w, err := fsnotify.NewWatcher()
 	if err != nil {
 		return err
 	}
 	defer w.Close()
+	// fsnotify's event goroutine waits until each event is taken, and on
+	// Windows, Add waits for that goroutine. So events are taken all the
+	// time, into a queue of our own, and Add never waits for Run's loop.
+	q := drain(w)
 
 	if len(roots) == 0 {
 		return errors.New("no folder to watch")
@@ -83,27 +86,6 @@ func Run(ctx context.Context, roots []string, opts Options) error {
 		opts.Ready()
 	}
 
-	// New folders are watched from goroutines of their own: on Windows,
-	// Add waits for fsnotify's event goroutine, which may itself be waiting
-	// for this loop to take an event, so calling Add here can deadlock.
-	type added struct {
-		files map[string]bool
-		err   error
-	}
-	addedc := make(chan added)
-	stopped := make(chan struct{})
-	defer close(stopped)
-	watchNew := func(dir string) {
-		go func() {
-			files := map[string]bool{}
-			err := addTree(w, dir, files)
-			select {
-			case addedc <- added{files, err}:
-			case <-stopped:
-			}
-		}()
-	}
-
 	pending := map[string]bool{}
 	timer := time.NewTimer(time.Hour)
 	timer.Stop()
@@ -112,36 +94,35 @@ func Run(ctx context.Context, roots []string, opts Options) error {
 		select {
 		case <-ctx.Done():
 			return nil
-		case err, ok := <-w.Errors:
-			if !ok {
-				return nil
+		case <-q.ready:
+			events, errs := q.take()
+			for _, err := range errs {
+				report(err)
 			}
-			report(err)
-		case ev, ok := <-w.Events:
-			if !ok {
-				return nil
-			}
-			if ignored(roots, ev.Name) || ev.Op == fsnotify.Chmod {
-				continue
-			}
-			pending[ev.Name] = true
-			if ev.Has(fsnotify.Create) {
+			got := false
+			for _, ev := range events {
+				if ignored(roots, ev.Name) || ev.Op == fsnotify.Chmod {
+					continue
+				}
+				got = true
+				pending[ev.Name] = true
+				if !ev.Has(fsnotify.Create) {
+					continue
+				}
 				// A new folder, or one moved in: watch it, and count the
 				// files already in it, which may have been written before
 				// its watch started.
 				if fi, err := os.Stat(ev.Name); err == nil && fi.IsDir() {
-					watchNew(ev.Name)
+					found := map[string]bool{}
+					report(addTree(w, ev.Name, found))
+					for f := range found {
+						if !ignored(roots, f) {
+							pending[f] = true
+						}
+					}
 				}
 			}
-			timer.Reset(opts.Debounce)
-		case a := <-addedc:
-			report(a.err)
-			for f := range a.files {
-				if !ignored(roots, f) {
-					pending[f] = true
-				}
-			}
-			if len(a.files) > 0 {
+			if got {
 				timer.Reset(opts.Debounce)
 			}
 		case <-timer.C:
@@ -159,6 +140,55 @@ func Run(ctx context.Context, roots []string, opts Options) error {
 			}
 		}
 	}
+}
+
+// queue holds the events and errors a watcher reported, until Run takes
+// them. ready has a value whenever the queue may hold something.
+type queue struct {
+	mu     sync.Mutex
+	events []fsnotify.Event
+	errs   []error
+	ready  chan struct{}
+}
+
+// drain takes w's events and errors into a new queue as they come, until
+// w is closed.
+func drain(w *fsnotify.Watcher) *queue {
+	q := &queue{ready: make(chan struct{}, 1)}
+	go func() {
+		for {
+			select {
+			case ev, ok := <-w.Events:
+				if !ok {
+					return
+				}
+				q.mu.Lock()
+				q.events = append(q.events, ev)
+				q.mu.Unlock()
+			case err, ok := <-w.Errors:
+				if !ok {
+					return
+				}
+				q.mu.Lock()
+				q.errs = append(q.errs, err)
+				q.mu.Unlock()
+			}
+			select {
+			case q.ready <- struct{}{}:
+			default:
+			}
+		}
+	}()
+	return q
+}
+
+// take empties the queue.
+func (q *queue) take() ([]fsnotify.Event, []error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	events, errs := q.events, q.errs
+	q.events, q.errs = nil, nil
+	return events, errs
 }
 
 // addTree watches dir and every folder under it, except .git folders. When
