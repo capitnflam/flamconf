@@ -288,7 +288,7 @@ A template sees:
 | `{{ .Home }}` | your home folder |
 | `{{ .Module }}` | the module's name |
 | `{{ .Vars.name }}` | the module's variable `name` |
-| `{{ env "NAME" }}` | the environment variable `NAME`, or nothing if it isn't set |
+| `{{ env "NAME" }}` | the environment variable `NAME`, or nothing if it isn't set; a file using one is kept private (`FLAMCONF_SECRET_*` variables are refused: use `secret`) |
 | `{{ secret "name" }}` | the secret `name`, from this machine (see [Secrets](#secrets)) |
 
 All of `text/template` works: `if`, `eq`, `range`, and `{{-` / `-}}` to trim
@@ -303,7 +303,9 @@ whitespace.
 {{- end }}
 ```
 
-A rendered file keeps the template's permissions, unless it used a secret.
+A rendered file keeps the template's permissions, unless it used a secret or
+a value from `env`: environment variables often hold tokens, so such a file
+is kept private like one rendered with a secret (see below).
 
 ### Secrets
 
@@ -341,7 +343,9 @@ looks for each one in this order:
    ```
 
 A secret found nowhere stops the install, naming where it can go. Secret names
-are letters, digits, `.`, `_` and `-`.
+are letters, digits, `.`, `_` and `-`. `env` refuses the `FLAMCONF_SECRET_*`
+variables, in templates and destinations, so a secret always goes through
+`secret` and gets the care below.
 
 A file rendered with a secret is written readable only by you (mode `0600`,
 which Windows ignores): both the rendered copy a link points to, and any

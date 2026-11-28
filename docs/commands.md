@@ -589,8 +589,8 @@ to what `flamconf install` would put there. A missing file shows as new, and
 a file install would remove as deleted. Files install won't overwrite (edited
 copies, replaced or retargeted links, files in the way) are shown too, with a
 note, so you can see what you would lose, or copy your changes back into the
-registry. A file rendered with a [secret](registry.md#secrets) is only named,
-never shown.
+registry. A file rendered with a [secret](registry.md#secrets), or with a value
+from `env`, is only named, never shown.
 
 Notes about modules that can't be checked go to standard error, so the output
 can be saved as a patch. It prints `No differences.` when everything matches.
