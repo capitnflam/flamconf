@@ -1,0 +1,90 @@
+# A personal registry layered on a team one: the personal zsh overrides
+# the team's, requires the team's git, and update pulls the team layer.
+# Removing the layer puts the team's zsh back.
+
+[!symlinks] skip 'needs symlinks'
+
+exec git init -q origin
+exec git -C origin add .
+exec git -C origin commit -q -m 'first'
+
+exec flamconf init $ORIGIN_URL
+exec flamconf install zsh
+islink home/.zshrc
+grep 'team zshrc' home/.zshrc
+
+# A personal folder on top: zsh comes from it once installed again.
+exec flamconf layer add personal
+stdout 'Added layer "personal"'
+stdout 'It overrides zsh \(from team\)'
+stdout 'Run `flamconf install` to install zsh from it'
+grep 'team zshrc' home/.zshrc
+exec flamconf install
+islink home/.zshrc
+grep 'my zshrc' home/.zshrc
+islink home/.gitconfig
+grep 'team gitconfig' home/.gitconfig
+
+exec flamconf list
+stdout 'zsh +personal \(overrides team\) +all +my zsh'
+stdout 'git +team '
+exec flamconf layer list
+stdout 'personal +1 '
+stdout 'team \(base\) +2 '
+
+# The team layer changes: update pulls it; the personal zsh still wins.
+cp want/team-zshrc-v2 origin/zsh/zshrc
+cp want/team-gitconfig-v2 origin/git/gitconfig
+exec git -C origin commit -q -am 'team v2'
+exec flamconf update
+stdout 'Base registry:'
+stdout 'team v2'
+stdout 'Layer personal:'
+stdout 'local folder; flamconf does not pull it'
+grep 'my zshrc' home/.zshrc
+grep 'team gitconfig v2' home/.gitconfig
+
+# The layer can only go once its modules are uninstalled.
+! exec flamconf layer remove personal
+stderr 'layer personal provides installed module: zsh'
+exec flamconf uninstall zsh
+! exists home/.zshrc
+exec flamconf layer remove personal
+stdout 'Removed layer personal'
+exists personal/registry.yaml
+exec flamconf install zsh
+islink home/.zshrc
+grep 'team zshrc v2' home/.zshrc
+
+-- origin/registry.yaml --
+name: team
+-- origin/git/module.yaml --
+name: git
+files:
+  - src: gitconfig
+    dest: ~/.gitconfig
+-- origin/git/gitconfig --
+team gitconfig
+-- origin/zsh/module.yaml --
+name: zsh
+description: team zsh
+files:
+  - src: zshrc
+    dest: ~/.zshrc
+-- origin/zsh/zshrc --
+team zshrc
+-- personal/registry.yaml --
+name: personal
+-- personal/zsh/module.yaml --
+name: zsh
+description: my zsh
+requires: [git]
+files:
+  - src: zshrc
+    dest: ~/.zshrc
+-- personal/zsh/zshrc --
+my zshrc
+-- want/team-zshrc-v2 --
+team zshrc v2
+-- want/team-gitconfig-v2 --
+team gitconfig v2
