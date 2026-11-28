@@ -11,8 +11,9 @@ works on one platform without a plan for the others.
 The user keeps their configs in a **registry**: a git repo (or local folder)
 with a `registry.yaml` and one folder per module, each described by a
 `module.yaml`. flamconf installs the modules the user picks, filling in
-templates with that machine's details. The README documents the registry
-format; keep it in sync with the code.
+templates with that machine's details. User docs live in `docs/` (install,
+quickstart, registry reference, commands, how files are installed), with a
+short overview in the README; keep them in sync with the code.
 
 ## Design decisions (settled, don't revisit without asking)
 
@@ -64,6 +65,7 @@ internal/install/    planning and applying installs, tracking installed files, s
 internal/diff/       unified diffs of text, for `flamconf diff`
 internal/doctor/     turning status and missing tools into findings, for `flamconf doctor`
 examples/registry/   a complete example registry, used by tests
+docs/                user documentation, linked from the README
 ```
 
 Keep packages under `internal/`. Put logic in the domain packages and keep
@@ -106,8 +108,9 @@ on files you touch and make sure `go vet ./...` and `go test ./...` pass before 
   `t.TempDir()` for any destination.
 - Tests must pass on all three OSes; avoid hard-coded separators and
   Unix-only permissions assumptions.
-- When the registry format changes, update `examples/registry` and the README
-  in the same change.
+- When the registry format changes, update `examples/registry` and
+  `docs/registry.md` in the same change. When a command or flag changes,
+  update `docs/commands.md`.
 
 ## Git conventions
 
