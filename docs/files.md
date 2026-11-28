@@ -97,7 +97,8 @@ Set `FLAMCONF_CONFIG_DIR` to use another folder.
 | Secrets for templates (yours to write, `chmod 600`) | `secrets.yaml` |
 
 Installed links point into `registry/` and `rendered/`, so don't delete them
-while modules are installed. flamconf keeps them here rather than in a cache
+while modules are installed. If `registry/` is deleted anyway, `flamconf update`
+clones it again. flamconf keeps them here rather than in a cache
 folder, which the OS or you might clear.
 
 `config.yaml` is written by flamconf, but you can edit it, for example to set
@@ -108,6 +109,7 @@ registry:
   source: https://github.com/you/dotfiles
   path: /home/you/.config/flamconf/registry
   git: true
+  branch: work      # only when cloned with `init --branch`
 modules:
   git:
     vars:

@@ -3,9 +3,56 @@ package registry
 import (
 	"bytes"
 	"fmt"
+	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
+
+// Clone clones the git repository at url, with its submodules, into dest.
+// The clone follows branch, or the repository's default branch if branch is
+// empty. Git's progress goes to progress.
+//
+// A dest that already exists is replaced only once the new clone is
+// complete: installed links point into it, so a failed clone leaves the old
+// one as it was.
+func Clone(url, branch, dest string, progress io.Writer) error {
+	parent := filepath.Dir(dest)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	// Clone next to dest, so the final rename stays on one filesystem.
+	tmp, err := os.MkdirTemp(parent, filepath.Base(dest)+".new-*")
+	if err != nil {
+		return err
+	}
+	args := []string{"clone", "--recurse-submodules"}
+	if branch != "" {
+		args = append(args, "--branch", branch)
+	}
+	git := exec.Command("git", append(args, "--", url, tmp)...)
+	git.Stdout, git.Stderr = progress, progress
+	if err := git.Run(); err != nil {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("cloning %s: %w (is it a folder that exists, or a git URL?)", url, err)
+	}
+	if err := os.RemoveAll(dest); err != nil {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("replacing the clone at %s: %w", dest, err)
+	}
+	return os.Rename(tmp, dest)
+}
+
+// OriginURL returns the URL the clone at dir was cloned from.
+func OriginURL(dir string) (string, error) {
+	return gitOut(dir, "remote", "get-url", "origin")
+}
+
+// CurrentBranch returns the branch the clone at dir has checked out.
+func CurrentBranch(dir string) (string, error) {
+	return gitOut(dir, "symbolic-ref", "--short", "HEAD")
+}
 
 // Commit is one commit pulled into a registry clone.
 type Commit struct {

@@ -28,6 +28,7 @@ A command that fails prints `error: ...` and exits with status 1.
 
 ```sh
 flamconf init https://github.com/you/dotfiles
+flamconf init https://github.com/you/dotfiles --branch work
 flamconf init ~/dotfiles
 flamconf init --new ~/dotfiles
 ```
@@ -38,15 +39,23 @@ Points this machine at a registry and saves it in the machine config.
 - Anything else is treated as a git URL and cloned, with its submodules,
   into the `registry` folder in flamconf's config folder (see
   [Where flamconf keeps its files](files.md#where-flamconf-keeps-its-files)).
+  The clone follows the repository's default branch, or the one named with
+  `--branch`, and `flamconf update` pulls that branch.
 
 The registry is checked before anything is saved, so an invalid registry is
 reported and not used. `init` warns about any git submodule folder that is
 empty. Running `init` again switches to another registry and keeps your
 installed modules and answers.
 
+Running `init` again with the URL that is already cloned uses that clone as
+it is, still on its branch; `flamconf update` pulls it. A different URL, or
+a different `--branch`, stops `init` unless you pass `--force`, because
+installed links point into the clone.
+
 | Flag | Meaning |
 | --- | --- |
-| `--force` | Replace a registry that is already cloned. Without it, `init` with a URL stops if there is one. |
+| `--branch <name>` | Clone and follow this branch instead of the repository's default one. Only for git URLs. |
+| `--force` | Replace a registry cloned from another URL or branch, or clone the same one again. The old clone is replaced only once the new one is cloned, so a clone that fails leaves it as it was. |
 | `--new` | Create a new registry in the folder, then use it. See below. |
 
 ### Starting a new registry
@@ -65,7 +74,7 @@ Using registry "dotfiles" from /home/you/dotfiles (1 modules).
 or empty; `init --new` refuses a folder with anything in it, so it never
 overwrites files. It doesn't run git: make the folder a repo and push it
 yourself to use it on other machines. `--new` can't be combined with
-`--force`.
+`--force` or `--branch`.
 
 ## `list`
 
@@ -351,6 +360,9 @@ module named does (a new variable is asked).
   the clone, so files you edit through them change the clone: commit and
   push those edits (or stash them) when `update` says the clone can't be
   fast-forwarded.
+- If the clone's folder was deleted, `update` clones it again from the URL
+  and branch given to `init`, then installs again, which fixes the installed
+  links that pointed into it. Other commands say so and stop until then.
 - A registry in a local folder, or one given with `--registry`, is yours to
   update, so `update` uses it as it is.
 
@@ -360,7 +372,7 @@ problem and run `flamconf install`.
 | Flag | Meaning |
 | --- | --- |
 | `--backup` | As for `install`. |
-| `-n`, `--dry-run` | Fetch and list the commits that would be pulled, without pulling them. |
+| `-n`, `--dry-run` | Fetch and list the commits that would be pulled, without pulling them (or say that the clone would be cloned again). |
 
 ## `uninstall`
 
