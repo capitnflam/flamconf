@@ -7,6 +7,7 @@ flamconf show <module>             show a module's files, variables and commands
 flamconf install [module...]       install modules, or bring installed ones up to date
 flamconf adopt <path>...           move existing files into the registry and install them back
 flamconf edit <module>             edit a module's files in your editor, then install it again
+flamconf save [module...]          copy changes made to installed files back into the registry
 flamconf status [module...]        show whether installed files match the registry
 flamconf diff [module...]          show what install would change, as diffs
 flamconf doctor [module...]        find problems with the installed modules
@@ -380,6 +381,50 @@ over changes you haven't committed.
 | --- | --- |
 | `--no-install` | Only edit the files; don't install the module again. |
 
+## `save`
+
+```console
+$ flamconf save
+Saved into the registry:
+  ~/.config/app/settings.json -> ~/dotfiles/app/settings.json
+  ~/.config/nvim/init.lua -> ~/dotfiles/nvim/nvim/init.lua (a link replaced by a plain file)
+
+Not saved:
+  ~/.gitconfig (git): rendered from the template ~/dotfiles/git/gitconfig.tmpl; copy your changes into it by hand (see `flamconf diff git`)
+
+Run `flamconf install` to link 1 replaced file again.
+error: 1 file was not saved
+```
+
+Copies the changes made in place to the files of the installed modules (or
+of the modules named) back into the registry, so they are kept there and
+reach your other machines. It covers the files `status` shows as `edited`
+(copies installed with `install: copy`, or as copies because symlinks can't
+be created) and `replaced` (links an app replaced with a plain file when it
+saved). Linked files need nothing: editing them already edits the registry.
+
+Each file's content is written over its file in the registry, keeping that
+file's permissions, and the copy is in sync again. A replaced link stays a
+plain file until the next `flamconf install` links it again.
+
+Some changes are not saved, and are listed with the reason:
+
+- A file rendered from a [template](registry.md#templates) can't be turned
+  back into the template, so copy your changes into the `.tmpl` by hand.
+  `flamconf diff` shows them, unless the file holds a
+  [secret](registry.md#secrets).
+- A copy whose registry file changed too since install (after an `update`,
+  for example) is not saved, so that change isn't lost. Look at both with
+  `flamconf diff`, then use `--force` to keep your version.
+
+It exits with status 1 when a change was not saved. The registry is changed
+in place: if it is a git repository, commit and push the changes yourself.
+
+| Flag | Meaning |
+| --- | --- |
+| `--force` | Save copies even when their registry file changed too since install. |
+| `-n`, `--dry-run` | Show what would be saved, without changing anything. |
+
 ## `status`
 
 ```console
@@ -403,8 +448,8 @@ it compares with what `flamconf install` would put there. It changes nothing.
 | `missing` | not there | creates it |
 | `out of date` | a template's output or a copied file changed in the registry, or the entry now installs differently | updates it |
 | `broken` | the link is right, but its rendered copy is gone | puts it back |
-| `edited` | a copy flamconf installed was changed since | leaves it alone |
-| `replaced` | a link flamconf installed was replaced by a plain file (some apps do this when they save) | leaves it alone |
+| `edited` | a copy flamconf installed was changed since | leaves it alone; [`save`](#save) copies it to the registry |
+| `replaced` | a link flamconf installed was replaced by a plain file (some apps do this when they save) | leaves it alone; [`save`](#save) copies it to the registry |
 | `retargeted` | a link flamconf installed now points somewhere else | leaves it alone |
 | `in the way` | a file flamconf did not create | leaves it alone, unless `--backup` |
 | `yours` | a `once` file that is there | leaves it alone |

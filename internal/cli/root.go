@@ -48,6 +48,7 @@ func NewRootCmd(version string) *cobra.Command {
 		newUpdateCmd(opts),
 		newRestoreCmd(),
 		newAdoptCmd(opts),
+		newSaveCmd(opts),
 	)
 	return cmd
 }

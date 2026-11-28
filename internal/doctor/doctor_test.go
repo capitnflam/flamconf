@@ -26,8 +26,9 @@ func TestFiles(t *testing.T) {
 		{"outdated", install.FileStatus{State: install.Outdated, Detail: "now installed as a link"}, Problem, "out of date: now installed as a link", "flamconf install zsh"},
 		{"broken", install.FileStatus{State: install.Broken, Detail: "points to x, which is missing"}, Problem, "broken: points to x", "flamconf install zsh"},
 		{"dropped", install.FileStatus{State: install.Dropped}, Problem, "dropped", "flamconf install zsh"},
-		{"edited", install.FileStatus{State: install.Edited}, Problem, "edited", "flamconf diff"},
-		{"replaced", install.FileStatus{State: install.Replaced, Detail: "replaced by a plain file"}, Problem, "replaced by a plain file", "flamconf diff"},
+		{"edited", install.FileStatus{State: install.Edited}, Problem, "edited", "flamconf save zsh"},
+		{"edited template", install.FileStatus{State: install.Edited, Template: true}, Problem, "edited", "into the template by hand (see `flamconf diff`)"},
+		{"replaced", install.FileStatus{State: install.Replaced, Detail: "replaced by a plain file"}, Problem, "replaced by a plain file", "flamconf save zsh"},
 		{"retargeted", install.FileStatus{State: install.Retargeted, Detail: "points to y"}, Problem, "retargeted: points to y", "delete the link"},
 		{"blocked", install.FileStatus{State: install.Blocked}, Problem, "in the way", "--backup zsh"},
 	}

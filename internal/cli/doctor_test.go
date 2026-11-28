@@ -53,7 +53,7 @@ func TestDoctor(t *testing.T) {
 	}
 	for _, want := range []string{
 		"problem: " + filepath.Join("~", ".gitconfig") + ": edited",
-		"fix: bring your changes into the registry (see `flamconf diff`)",
+		"fix: bring your changes into the template by hand (see `flamconf diff`)",
 		"init.lua: missing\n    fix: run `flamconf install nvim`",
 		"problem: `nvim` is not on PATH\n    fix: install it; the module suggests:\n      ",
 	} {

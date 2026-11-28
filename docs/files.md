@@ -9,7 +9,7 @@ fields that choose it are in the [registry reference](registry.md#files).
 | --- | --- | --- | --- |
 | plain file (default) | a symlink to the file in the registry | yes | change the registry |
 | template (`.tmpl`) | a symlink to the rendered copy in flamconf's `rendered` folder | yes | are lost on the next install: edit the template instead |
-| `install: copy` | a real copy (rendered, for a template) | yes | stay on this machine; flamconf won't overwrite the edited copy |
+| `install: copy` | a real copy (rendered, for a template) | yes | stay on this machine until [`flamconf save`](commands.md#save) copies them to the registry (not for a template); flamconf won't overwrite the edited copy |
 | `mode: once` | a real copy, only if nothing is there | no | are yours: flamconf never touches the file again |
 
 A folder tree is installed file by file inside real folders, each file
@@ -25,7 +25,8 @@ remove:
 - On each install it updates the files it installed, and removes the ones a
   module no longer lists.
 - It never overwrites or removes a file you changed: a copy you edited, or a
-  link an app replaced with a plain file. A file a module dropped that you
+  link an app replaced with a plain file. [`flamconf save`](commands.md#save)
+  copies those changes into the registry. A file a module dropped that you
   changed is left where it is, no longer tracked.
 - `flamconf uninstall` works from this record, so it can remove a module that
   is no longer in the registry.
@@ -86,11 +87,12 @@ nvim
   created   ~\AppData\Local\nvim\init.lua (copy, as symlinks can't be created)
 
 warning: can't create symlinks: on Windows, turn on Developer Mode (Settings > System > For developers) or run flamconf from an elevated shell (...)
-So 1 file that should be a link was installed as a copy (marked above). Edits to them don't reach the registry, so make changes there. Once symlinks work, `flamconf install` turns them back into links.
+So 1 file that should be a link was installed as a copy (marked above). Edits to them don't reach the registry until you run `flamconf save`. Once symlinks work, `flamconf install` turns them back into links.
 ```
 
 These copies are tracked and updated like any `install: copy` file, so edits
-to them don't reach the registry, and one you edited is never overwritten.
+to them don't reach the registry until you run
+[`flamconf save`](commands.md#save), and one you edited is never overwritten.
 Once symlinks work, the next `flamconf install` turns them back into links.
 `flamconf status` marks them `(copy, as symlinks can't be created)`, and
 `flamconf doctor` warns while symlinks can't be created.
