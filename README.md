@@ -113,6 +113,36 @@ go test ./...
 go run ./cmd/flamconf --registry examples/registry list
 ```
 
+### Trying flamconf in a sandbox
+
+To try a change by hand without touching your own dotfiles, open a shell in
+a throwaway Linux container (needs [Docker](https://docs.docker.com/get-docker/)):
+
+```sh
+scripts/sandbox.sh                    # the example registry
+scripts/sandbox.sh -r ~/dotfiles      # a copy of your own registry
+scripts/sandbox.sh flamconf list      # run one command instead of a shell
+```
+
+It builds flamconf from your checkout, so run it again after each change.
+Inside, the home folder is empty apart from `~/registry`, a git copy of the
+registry that flamconf is set up to use as if cloned from a remote: commit
+there and run `flamconf update` to pull the change. zsh, git, Neovim (the
+`EDITOR`, for `flamconf edit`) and passwordless `sudo` are installed. Your
+own registry is mounted read-only and copied, and everything is gone when
+you exit.
+
+Without a POSIX shell, as in PowerShell, run the same thing with Docker
+directly:
+
+```sh
+docker build -t flamconf-sandbox -f scripts/sandbox/Dockerfile .
+docker run --rm -it flamconf-sandbox
+docker run --rm -it -v "${HOME}/dotfiles:/mnt/registry:ro" flamconf-sandbox
+```
+
+### CI and releases
+
 CI runs the tests on Linux, macOS and Windows, and builds every release
 binary with [GoReleaser](https://goreleaser.com) to check that they build.
 

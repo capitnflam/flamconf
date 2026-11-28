@@ -68,6 +68,7 @@ internal/doctor/     turning status and missing tools into findings, for `flamco
 internal/editor/     finding the user's editor and opening files in it, for `flamconf edit`
 examples/registry/   a complete example registry, used by tests
 docs/                user documentation, linked from the README
+scripts/sandbox/     Docker image for trying flamconf by hand (scripts/sandbox.sh)
 ```
 
 Keep packages under `internal/`. Put logic in the domain packages and keep
@@ -81,6 +82,7 @@ go test ./...
 go vet ./...
 gofmt -l .            # must print nothing
 go run ./cmd/flamconf --registry examples/registry list
+scripts/sandbox.sh    # try it by hand in a throwaway Docker container
 ```
 
 CI (`.github/workflows/ci.yml`) runs vet, tests and a build on Linux, macOS
