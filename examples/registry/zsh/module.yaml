@@ -15,6 +15,12 @@ files:
   - src: zshrc.user     # copied only if missing, never tracked
     dest: ~/.zshrc.user
     mode: once
+  - src: brew/arm64.zsh # only on Apple silicon Macs
+    dest: ~/.config/zsh/brew.zsh
+    when: {os: darwin, arch: arm64}
+  - src: brew/amd64.zsh # only on Intel Macs, same dest: one machine never matches both
+    dest: ~/.config/zsh/brew.zsh
+    when: {os: darwin, arch: amd64}
 commands:               # suggested to the user, never run by flamconf
   - description: Install zsh
     run:

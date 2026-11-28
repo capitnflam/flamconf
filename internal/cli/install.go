@@ -165,7 +165,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	if err != nil {
 		return err
 	}
-	iopts := install.Options{GOOS: goos, RenderedDir: renderedDir, Backup: backup, BackupsDir: backupsDir}
+	iopts := install.Options{GOOS: goos, GOARCH: runtime.GOARCH, RenderedDir: renderedDir, Backup: backup, BackupsDir: backupsDir}
 	linkErr := setLinkFallback(&iopts)
 	plan, err := install.Build(inputs, st, iopts)
 	if err != nil {

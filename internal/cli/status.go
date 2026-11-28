@@ -92,7 +92,7 @@ func checkModules(cmd *cobra.Command, opts *rootOptions, names []string) ([]modu
 	if err != nil {
 		return nil, "", err
 	}
-	iopts := install.Options{GOOS: goos, RenderedDir: renderedDir}
+	iopts := install.Options{GOOS: goos, GOARCH: runtime.GOARCH, RenderedDir: renderedDir}
 	setLinkFallback(&iopts)
 
 	lookup := secretLookup(cfg, cmd.InOrStdin(), cmd.ErrOrStderr())

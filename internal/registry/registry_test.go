@@ -29,8 +29,14 @@ func TestLoadExample(t *testing.T) {
 	if !zsh.SupportsOS("linux") || zsh.SupportsOS("windows") {
 		t.Errorf("zsh platforms = %v", zsh.Platforms)
 	}
-	if len(zsh.Files) != 3 {
-		t.Fatalf("zsh has %d files, want 3", len(zsh.Files))
+	if len(zsh.Files) != 5 {
+		t.Fatalf("zsh has %d files, want 5", len(zsh.Files))
+	}
+	if d, ok := zsh.Files[3].DestFor("darwin", "arm64"); !ok || d != "~/.config/zsh/brew.zsh" {
+		t.Errorf("zsh brew dest on darwin/arm64 = %q, %v", d, ok)
+	}
+	if _, ok := zsh.Files[3].DestFor("darwin", "amd64"); ok {
+		t.Error("the arm64 brew file should not apply on darwin/amd64")
 	}
 	if zsh.Files[0].EffectiveMode() != ModeManaged || zsh.Files[2].EffectiveMode() != ModeOnce {
 		t.Errorf("modes = %q, %q", zsh.Files[0].EffectiveMode(), zsh.Files[2].EffectiveMode())
@@ -268,5 +274,96 @@ func TestInstallOrder(t *testing.T) {
 				t.Errorf("order = %v, want %s", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestFileWhen(t *testing.T) {
+	root := writeRegistry(t, map[string]string{
+		"registry.yaml": "name: r\n",
+		"a/module.yaml": `name: a
+files:
+  - src: f
+    dest: ~/any
+  - src: f
+    dest: ~/mac-arm
+    when: {os: darwin, arch: arm64}
+  - src: f
+    dest: ~/unix
+    when:
+      os: [linux, darwin]
+  - src: f
+    dest:
+      linux: ~/linux-x86
+    when: {arch: [amd64, "386"]}
+`,
+		"a/f": "",
+	})
+	r, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := r.Module("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		goos, goarch string
+		want         []string
+	}{
+		{"linux", "amd64", []string{"~/any", "~/unix", "~/linux-x86"}},
+		{"linux", "arm64", []string{"~/any", "~/unix"}},
+		{"darwin", "arm64", []string{"~/any", "~/mac-arm", "~/unix"}},
+		{"darwin", "amd64", []string{"~/any", "~/unix"}},
+		{"windows", "386", []string{"~/any"}},
+	} {
+		var got []string
+		for _, f := range m.Files {
+			if d, ok := f.DestFor(tc.goos, tc.goarch); ok {
+				got = append(got, d)
+			}
+		}
+		if strings.Join(got, " ") != strings.Join(tc.want, " ") {
+			t.Errorf("%s/%s: got %v, want %v", tc.goos, tc.goarch, got, tc.want)
+		}
+	}
+	if s := m.Files[1].When.String(); s != "os darwin, arch arm64" {
+		t.Errorf("When.String() = %q", s)
+	}
+	if !m.Files[0].When.IsZero() || m.Files[2].When.IsZero() {
+		t.Error("IsZero wrong")
+	}
+}
+
+func TestFileWhenValidation(t *testing.T) {
+	root := writeRegistry(t, map[string]string{
+		"registry.yaml": "name: r\n",
+		"a/module.yaml": `name: a
+files:
+  - src: f
+    dest: ~/f
+    when: {os: [linux, macos], arch: x86_64}
+`,
+		"a/f": "",
+	})
+	_, err := Load(root)
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	for _, want := range []string{
+		`files[0].when.os: unknown platform "macos"`,
+		`files[0].when.arch: unknown architecture "x86_64"`,
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q in:\n%s", want, err)
+		}
+	}
+
+	root = writeRegistry(t, map[string]string{
+		"registry.yaml": "name: r\n",
+		"a/module.yaml": "name: a\nfiles: [{src: f, dest: ~/f, when: {os: {linux: yes}}}]\n",
+		"a/f":           "",
+	})
+	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "expected a string or a list of strings") {
+		t.Errorf("error = %v", err)
 	}
 }

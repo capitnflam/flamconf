@@ -151,6 +151,7 @@ files:
     dest: ~/.gitconfig            # required: where it goes
     mode: managed                 # managed (default) or once
     install: link                 # link (default) or copy
+    when: {os: darwin, arch: arm64}  # only on these machines; omit for all
 ```
 
 | Field | Values | Meaning |
@@ -159,9 +160,11 @@ files:
 | `dest` | path, or map by platform | Where it is installed. See [Destinations](#destinations). |
 | `mode` | `managed` (default), `once` | Who owns the file. See [Once-only files](#once-only-files). |
 | `install` | `link` (default), `copy` | How a managed file is installed. See [Links and copies](#links-and-copies). |
+| `when` | `os` and `arch` rules | Install the entry only on matching machines. See [Conditions](#conditions). |
 
 Two entries, in the same module or in different ones, can't install to the
-same destination.
+same destination on the same machine. Entries whose [conditions](#conditions)
+never match together can share one, so each machine gets its own version.
 
 #### Single files and folder trees
 
@@ -206,6 +209,44 @@ never overwrites a copy you edited.
 Where symlinks can't be created (on Windows without Developer Mode, for
 example), flamconf installs copies instead and warns you. See
 [How files are installed](files.md).
+
+#### Conditions
+
+`when` installs an entry only on the machines it matches, so one module can
+ship a different file for each OS or CPU architecture:
+
+```yaml
+files:
+  - src: brew/arm64.zsh           # Homebrew on Apple silicon
+    dest: ~/.config/zsh/brew.zsh
+    when: {os: darwin, arch: arm64}
+  - src: brew/amd64.zsh           # Homebrew on Intel Macs
+    dest: ~/.config/zsh/brew.zsh
+    when: {os: darwin, arch: amd64}
+  - src: unix.conf
+    dest: ~/.config/tool/os.conf
+    when:
+      os: [linux, darwin]         # a list matches any of its values
+```
+
+| Rule | Values | Matches |
+| --- | --- | --- |
+| `os` | one platform, or a list: `linux`, `darwin`, `windows` | Machines running one of them. |
+| `arch` | one architecture, or a list, named as Go names them: `amd64`, `arm64`, `386`, `arm`, `riscv64`, ... | Machines with one of these CPUs. Use `amd64` for x86-64 and `arm64` for Apple silicon or aarch64. |
+
+A rule you leave out matches every machine, and an entry with both rules is
+installed only where both match. A `dest` map keyed by platform still applies
+too: an entry is installed only if `when` matches and `dest` has a value for
+the platform. An unknown platform or architecture, such as `x86_64`, is an
+error when the registry is loaded.
+
+When a machine stops matching an entry flamconf installed there, the next
+install removes that file like a file dropped from the module, and installs
+the entry that matches instead. `flamconf show <module> --os <platform> --arch <arch>` shows
+which files another machine gets.
+
+Templates can also branch on `{{ .OS }}` and `{{ .Arch }}` inside one file;
+use `when` when the files differ enough to keep apart.
 
 #### Once-only files
 

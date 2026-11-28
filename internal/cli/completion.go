@@ -94,6 +94,11 @@ func completeOS(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCo
 	return registry.Platforms, cobra.ShellCompDirectiveNoFileComp
 }
 
+// completeArch completes the --arch flag with the architecture names.
+func completeArch(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+	return registry.Architectures, cobra.ShellCompDirectiveNoFileComp
+}
+
 // filterNames keeps the candidates (each "name" or "name\tdescription") that
 // start with toComplete and are not already in args.
 func filterNames(candidates, args []string, toComplete string) []string {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -13,7 +14,7 @@ import (
 )
 
 func newShowCmd(opts *rootOptions) *cobra.Command {
-	var goos string
+	var goos, goarch string
 	cmd := &cobra.Command{
 		Use:               "show <module>",
 		Short:             "Show a module's files, variables and suggested commands",
@@ -23,6 +24,9 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 			if err := checkOS(goos); err != nil {
 				return err
 			}
+			if !registry.IsArch(goarch) {
+				return fmt.Errorf("unknown architecture %q (expected Go's name, such as amd64 or arm64)", goarch)
+			}
 			reg, err := opts.loadRegistry()
 			if err != nil {
 				return err
@@ -31,15 +35,17 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			printModule(cmd.OutOrStdout(), m, goos)
+			printModule(cmd.OutOrStdout(), m, goos, goarch)
 			return nil
 		},
 	}
 	addOSFlag(cmd, &goos)
+	cmd.Flags().StringVar(&goarch, "arch", runtime.GOARCH, "show the view for this CPU architecture (such as amd64, arm64)")
+	_ = cmd.RegisterFlagCompletionFunc("arch", completeArch)
 	return cmd
 }
 
-func printModule(w io.Writer, m *registry.Module, goos string) {
+func printModule(w io.Writer, m *registry.Module, goos, goarch string) {
 	fmt.Fprintf(w, "%s", m.Name)
 	if m.Description != "" {
 		fmt.Fprintf(w, ": %s", m.Description)
@@ -79,15 +85,18 @@ func printModule(w io.Writer, m *registry.Module, goos string) {
 		}
 	}
 
-	fmt.Fprintf(w, "\nFiles on %s:\n", goos)
+	fmt.Fprintf(w, "\nFiles on %s/%s:\n", goos, goarch)
 	shown := 0
 	for _, f := range m.Files {
-		dest, ok := f.Dest.For(goos)
+		dest, ok := f.DestFor(goos, goarch)
 		if !ok {
 			continue
 		}
 		shown++
 		var notes []string
+		if !f.When.IsZero() {
+			notes = append(notes, "when "+f.When.String())
+		}
 		if info, err := os.Stat(m.SourcePath(f)); err == nil && info.IsDir() {
 			notes = append(notes, "folder")
 		}
