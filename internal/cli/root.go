@@ -87,7 +87,11 @@ func (o *rootOptions) registryRoots() ([]string, error) {
 	for i, ref := range refs {
 		if ref.Git {
 			if _, err := os.Stat(ref.Path); errors.Is(err, fs.ErrNotExist) {
-				return nil, fmt.Errorf("the %s clone at %s is missing; run `flamconf update` to clone it again", refLabel(ref), ref.Path)
+				what := "registry clone"
+				if ref.Name != "" {
+					what = "clone of layer " + ref.Name
+				}
+				return nil, fmt.Errorf("the %s at %s is missing; run `flamconf update` to clone it again", what, ref.Path)
 			}
 		}
 		roots[i] = ref.Path

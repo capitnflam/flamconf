@@ -345,3 +345,74 @@ func TestCompleteLayers(t *testing.T) {
 		t.Errorf("completions = %v, want [personal]", got)
 	}
 }
+
+func TestUpdatePullsLayers(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	home := isolateHome(t)
+	team, personal := teamAndPersonal(t)
+	gitCommitAll(t, team)
+	gitCommitAll(t, personal)
+	for _, args := range [][]string{
+		{"init", fileURL(team)},
+		{"layer", "add", fileURL(personal)},
+		{"install", "zsh"},
+	} {
+		if out, err := run(t, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	zshrc := filepath.Join(home, ".zshrc")
+	if got := readFile(t, zshrc); got != "mine\n" {
+		t.Fatalf(".zshrc = %q", got)
+	}
+
+	writeFiles(t, team, map[string]string{"git/gitconfig": "[user]\n\tname = team\n"})
+	git(t, team, "commit", "-q", "-am", "git: set a name")
+	writeFiles(t, personal, map[string]string{"zsh/zshrc": "mine, v2\n"})
+	git(t, personal, "commit", "-q", "-am", "zsh: v2")
+
+	out, err := run(t, "update", "--dry-run")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{"Base registry:", "git: set a name", "Layer personal:", "zsh: v2", "Run `flamconf update`"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("dry run: missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Count(out, "Dry run: nothing is changed.") != 1 {
+		t.Errorf("dry run says so once:\n%s", out)
+	}
+	if got := readFile(t, zshrc); got != "mine\n" {
+		t.Errorf("dry run changed .zshrc to %q", got)
+	}
+
+	out, err = run(t, "update")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "Registry pulled 1 commit") || strings.Count(out, "pulled 1 commit") != 2 {
+		t.Errorf("update:\n%s", out)
+	}
+	if got := readFile(t, zshrc); got != "mine, v2\n" {
+		t.Errorf(".zshrc = %q after update", got)
+	}
+	if got := readFile(t, filepath.Join(home, ".gitconfig")); !strings.Contains(got, "name = team") {
+		t.Errorf(".gitconfig = %q after update", got)
+	}
+
+	// A deleted layer clone is cloned again.
+	clone, _ := config.LayerCloneDir("personal")
+	if err := os.RemoveAll(clone); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(t, "list"); err == nil || !strings.Contains(err.Error(), "the clone of layer personal at") {
+		t.Errorf("list with the clone gone: %v", err)
+	}
+	out, err = run(t, "update")
+	if err != nil || !strings.Contains(out, "was missing, so it was cloned again") {
+		t.Errorf("update with the clone gone: %v\n%s", err, out)
+	}
+}
