@@ -56,7 +56,9 @@ func Run(ctx context.Context, root string, opts Options) error {
 		}
 	}
 
-	w, err := fsnotify.NewWatcher()
+	// A buffer lets events wait while Changed runs, instead of holding up
+	// the OS's queue of them.
+	w, err := fsnotify.NewBufferedWatcher(1024)
 	if err != nil {
 		return err
 	}
@@ -74,6 +76,27 @@ func Run(ctx context.Context, root string, opts Options) error {
 	}
 	if opts.Ready != nil {
 		opts.Ready()
+	}
+
+	// New folders are watched from goroutines of their own: on Windows,
+	// Add waits for fsnotify's event goroutine, which may itself be waiting
+	// for this loop to take an event, so calling Add here can deadlock.
+	type added struct {
+		files map[string]bool
+		err   error
+	}
+	addedc := make(chan added)
+	stopped := make(chan struct{})
+	defer close(stopped)
+	watchNew := func(dir string) {
+		go func() {
+			files := map[string]bool{}
+			err := addTree(w, dir, files)
+			select {
+			case addedc <- added{files, err}:
+			case <-stopped:
+			}
+		}()
 	}
 
 	pending := map[string]bool{}
@@ -102,10 +125,20 @@ func Run(ctx context.Context, root string, opts Options) error {
 				// files already in it, which may have been written before
 				// its watch started.
 				if fi, err := os.Stat(ev.Name); err == nil && fi.IsDir() {
-					report(addTree(w, ev.Name, pending))
+					watchNew(ev.Name)
 				}
 			}
 			timer.Reset(opts.Debounce)
+		case a := <-addedc:
+			report(a.err)
+			for f := range a.files {
+				if !ignored(root, f) {
+					pending[f] = true
+				}
+			}
+			if len(a.files) > 0 {
+				timer.Reset(opts.Debounce)
+			}
 		case <-timer.C:
 			if len(pending) == 0 {
 				continue

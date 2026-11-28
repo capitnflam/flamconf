@@ -27,8 +27,13 @@ func start(t *testing.T, root string) <-chan []string {
 	}()
 	t.Cleanup(func() {
 		cancel()
-		if err := <-done; err != nil {
-			t.Error(err)
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Error("Run did not stop")
 		}
 	})
 	select {
