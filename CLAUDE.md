@@ -106,8 +106,9 @@ Every action the workflows use is pinned in `.github/workflows/actions.lock`,
 made by the `gh-actions-lock` extension and checked by
 `.github/workflows/actions-lock.yml`. After adding or changing a `uses:` line,
 run `gh actions-lock` and commit the result; where the extension can't run,
-the check's failed log ends with the update as a patch to apply. Dependabot,
-where it bumps actions, updates the lock in the same PR.
+the check's failed log ends with the update as a patch to apply. Dependabot
+(`.github/dependabot.yml`, weekly, for actions and Go modules) updates the
+lock in its own PRs when it bumps an action.
 
 ## Cross-platform rules
 

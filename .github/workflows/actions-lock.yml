@@ -1,7 +1,7 @@
 # Checks that .github/workflows/actions.lock pins every action the workflows
 # use. The lockfile is machine-made by the gh-actions-lock extension: run
 # `gh actions-lock` after changing a `uses:` line, and commit the result.
-# Dependabot, where it bumps actions, updates it in the same PR.
+# Dependabot updates it in the same PR when it bumps an action.
 name: Actions lock
 
 on:
