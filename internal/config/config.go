@@ -200,5 +200,5 @@ func Save(c *Config) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, FileName), data, 0o644)
+	return writeFileAtomic(filepath.Join(dir, FileName), data, 0o644)
 }
