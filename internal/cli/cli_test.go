@@ -126,7 +126,7 @@ func TestHelpShowsRegistryFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "--registry folder   use the registry in folder instead of the one set by flamconf init"
+	want := "--registry folder   use the registry in folder instead of the ones set by flamconf init (repeat to layer them, the last on top)"
 	if !strings.Contains(out, want) {
 		t.Errorf("help does not contain %q:\n%s", want, out)
 	}

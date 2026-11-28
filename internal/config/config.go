@@ -22,7 +22,12 @@ const FileName = "config.yaml"
 
 // Config is the machine config.
 type Config struct {
+	// Registry is the base registry, set by `flamconf init`.
 	Registry RegistryRef `yaml:"registry,omitempty"`
+	// Layers are registries stacked on top of the base one, lowest first,
+	// added by `flamconf layer add`. A module in a higher layer replaces the
+	// module of the same name below it.
+	Layers []RegistryRef `yaml:"layers,omitempty"`
 	// Modules are the modules installed on this machine, by name.
 	Modules map[string]ModuleConfig `yaml:"modules,omitempty"`
 	// Secrets says where this machine's secrets come from, besides the
@@ -53,6 +58,9 @@ type ModuleConfig struct {
 
 // RegistryRef records where the registry came from and where it is on disk.
 type RegistryRef struct {
+	// Name is a layer's registry name, which `flamconf layer` commands
+	// take. The base registry leaves it out.
+	Name string `yaml:"name,omitempty"`
 	// Source is what the user passed to `flamconf init`: a git URL or a local path.
 	Source string `yaml:"source"`
 	// Path is the local folder flamconf reads the registry from.
@@ -85,6 +93,25 @@ func RegistryCloneDir() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "registry"), nil
+}
+
+// RegistryRefs returns the base registry and the layers on top of it,
+// bottom first, or nothing when there is no base registry.
+func (c *Config) RegistryRefs() []RegistryRef {
+	if c.Registry.Path == "" {
+		return nil
+	}
+	return append([]RegistryRef{c.Registry}, c.Layers...)
+}
+
+// LayersDir returns the folder git layers are cloned into, one folder each.
+// Like the registry clone, it is in the config folder, not a cache folder.
+func LayersDir() (string, error) {
+	dir, err := Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "layers"), nil
 }
 
 // RenderedDir returns the folder rendered templates are written to.

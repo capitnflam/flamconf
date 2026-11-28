@@ -93,12 +93,12 @@ func runEdit(cmd *cobra.Command, opts *rootOptions, name string, noInstall bool)
 	}
 
 	isGit := false
-	if _, err := os.Stat(filepath.Join(reg.Root, ".git")); err == nil {
+	if _, err := os.Stat(filepath.Join(m.Root, ".git")); err == nil {
 		isGit = true
 	}
 	defer func() {
 		if isGit {
-			fmt.Fprintf(out, "\nThe registry is a git repository: commit and push your changes in %s to keep them.\n", tilde(reg.Root, facts.Home))
+			fmt.Fprintf(out, "\nThe registry is a git repository: commit and push your changes in %s to keep them.\n", tilde(m.Root, facts.Home))
 		}
 	}()
 

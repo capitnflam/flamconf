@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -46,25 +47,25 @@ commits that would be pulled, without pulling them.`,
 func runUpdate(cmd *cobra.Command, opts *rootOptions, backup, dryRun bool) error {
 	out := cmd.OutOrStdout()
 	cfg, err := config.Load()
-	if errors.Is(err, config.ErrNotInitialized) && opts.registryPath != "" {
+	if errors.Is(err, config.ErrNotInitialized) && len(opts.registryPaths) > 0 {
 		cfg = &config.Config{}
 	} else if err != nil {
 		return err
 	}
 
-	if opts.registryPath == "" && cfg.Registry.Path == "" {
+	if len(opts.registryPaths) == 0 && cfg.Registry.Path == "" {
 		return config.ErrNotInitialized
 	}
 
 	missing := false
-	if opts.registryPath == "" && cfg.Registry.Git {
+	if len(opts.registryPaths) == 0 && cfg.Registry.Git {
 		_, err := os.Stat(cfg.Registry.Path)
 		missing = errors.Is(err, fs.ErrNotExist)
 	}
 
 	switch {
-	case opts.registryPath != "":
-		fmt.Fprintf(out, "Using the registry in %s as it is (--registry folders are not pulled).\n", opts.registryPath)
+	case len(opts.registryPaths) > 0:
+		fmt.Fprintf(out, "Using the registry in %s as it is (--registry folders are not pulled).\n", strings.Join(opts.registryPaths, ", "))
 	case !cfg.Registry.Git:
 		fmt.Fprintf(out, "The registry in %s is a local folder; flamconf does not pull it.\n", cfg.Registry.Path)
 	case missing && dryRun:

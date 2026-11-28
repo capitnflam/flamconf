@@ -13,7 +13,10 @@ func newListCmd(opts *rootOptions) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List the registry's modules",
-		Args:  cobra.NoArgs,
+		Long: `List the registry's modules. With layered registries, each module is the
+one from the highest layer that has it, and the LAYER column says which
+layer that is and which lower ones it overrides.`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := checkOS(goos); err != nil {
 				return err
@@ -23,7 +26,12 @@ func newListCmd(opts *rootOptions) *cobra.Command {
 				return err
 			}
 			w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "MODULE\tPLATFORMS\tDESCRIPTION")
+			layered := len(reg.Layers) > 1
+			if layered {
+				fmt.Fprintln(w, "MODULE\tLAYER\tPLATFORMS\tDESCRIPTION")
+			} else {
+				fmt.Fprintln(w, "MODULE\tPLATFORMS\tDESCRIPTION")
+			}
 			for _, name := range reg.ModuleNames() {
 				m := reg.Modules[name]
 				plats := "all"
@@ -34,7 +42,15 @@ func newListCmd(opts *rootOptions) *cobra.Command {
 				if !m.SupportsOS(goos) {
 					desc = fmt.Sprintf("(not for %s) %s", goos, desc)
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\n", name, plats, desc)
+				if layered {
+					layer := m.Layer
+					if len(m.Overrides) > 0 {
+						layer += " (overrides " + strings.Join(m.Overrides, ", ") + ")"
+					}
+					fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", name, layer, plats, desc)
+				} else {
+					fmt.Fprintf(w, "%s\t%s\t%s\n", name, plats, desc)
+				}
 			}
 			return w.Flush()
 		},

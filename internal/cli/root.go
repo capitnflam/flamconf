@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -16,7 +17,9 @@ import (
 )
 
 type rootOptions struct {
-	registryPath string
+	// registryPaths are the --registry folders, stacked as layers in the
+	// order given.
+	registryPaths []string
 }
 
 // NewRootCmd builds the flamconf command tree.
@@ -29,10 +32,10 @@ func NewRootCmd(version string) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	cmd.PersistentFlags().StringVar(&opts.registryPath, "registry", "",
+	cmd.PersistentFlags().StringArrayVar(&opts.registryPaths, "registry", nil,
 		// Backticks in a flag's usage name its value in help, so the
 		// placeholder is `folder`, not a command name.
-		"use the registry in `folder` instead of the one set by flamconf init")
+		"use the registry in `folder` instead of the ones set by flamconf init (repeat to layer them, the last on top)")
 	_ = cmd.MarkPersistentFlagDirname("registry")
 
 	cmd.AddCommand(
@@ -54,35 +57,68 @@ func NewRootCmd(version string) *cobra.Command {
 	return cmd
 }
 
-// loadRegistry returns the registry named by --registry, or the one in the machine config.
+// loadRegistry returns the registries named by --registry, or the ones in
+// the machine config, stacked as layers.
 func (o *rootOptions) loadRegistry() (*registry.Registry, error) {
-	root, err := o.registryRoot()
+	roots, err := o.registryRoots()
 	if err != nil {
 		return nil, err
 	}
-	return registry.Load(root)
+	return registry.LoadLayers(roots)
 }
 
-// registryRoot returns the folder named by --registry, or the registry
-// folder in the machine config.
-func (o *rootOptions) registryRoot() (string, error) {
-	if o.registryPath != "" {
-		return o.registryPath, nil
+// registryRoots returns the folders named by --registry, or the base
+// registry and layer folders in the machine config, bottom first.
+func (o *rootOptions) registryRoots() ([]string, error) {
+	if len(o.registryPaths) > 0 {
+		return uniquePaths(o.registryPaths), nil
 	}
 	cfg, err := config.Load()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if cfg.Registry.Path == "" {
+	refs := cfg.RegistryRefs()
+	if len(refs) == 0 {
 		// The config was written by an install run with --registry.
-		return "", config.ErrNotInitialized
+		return nil, config.ErrNotInitialized
 	}
-	if cfg.Registry.Git {
-		if _, err := os.Stat(cfg.Registry.Path); errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf("the registry clone at %s is missing; run `flamconf update` to clone it again", cfg.Registry.Path)
+	roots := make([]string, len(refs))
+	for i, ref := range refs {
+		if ref.Git {
+			if _, err := os.Stat(ref.Path); errors.Is(err, fs.ErrNotExist) {
+				return nil, fmt.Errorf("the %s clone at %s is missing; run `flamconf update` to clone it again", refLabel(ref), ref.Path)
+			}
+		}
+		roots[i] = ref.Path
+	}
+	return roots, nil
+}
+
+// uniquePaths returns paths without the ones already named, so a folder
+// given twice to --registry is used once. (Shell completion also parses
+// the flags twice, repeating each one.)
+func uniquePaths(paths []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, p := range paths {
+		key := p
+		if abs, err := filepath.Abs(p); err == nil {
+			key = abs
+		}
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, p)
 		}
 	}
-	return cfg.Registry.Path, nil
+	return out
+}
+
+// refLabel names a registry of the machine config in messages.
+func refLabel(ref config.RegistryRef) string {
+	if ref.Name != "" {
+		return "layer " + ref.Name
+	}
+	return "registry"
 }
 
 func addOSFlag(cmd *cobra.Command, target *string) {
