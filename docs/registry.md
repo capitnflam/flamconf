@@ -281,7 +281,7 @@ A template sees:
 | `{{ .Home }}` | your home folder |
 | `{{ .Module }}` | the module's name |
 | `{{ .Vars.name }}` | the module's variable `name` |
-| `{{ env "NAME" }}` | the environment variable `NAME`, or nothing if it isn't set (`FLAMCONF_SECRET_*` variables are refused: use `secret`) |
+| `{{ env "NAME" }}` | the environment variable `NAME`, or nothing if it isn't set; a file using one is kept private (`FLAMCONF_SECRET_*` variables are refused: use `secret`) |
 | `{{ secret "name" }}` | the secret `name`, from this machine (see [Secrets](#secrets)) |
 
 All of `text/template` works: `if`, `eq`, `range`, and `{{-` / `-}}` to trim
@@ -296,7 +296,9 @@ whitespace.
 {{- end }}
 ```
 
-A rendered file keeps the template's permissions, unless it used a secret.
+A rendered file keeps the template's permissions, unless it used a secret or
+a value from `env`: environment variables often hold tokens, so such a file
+is kept private like one rendered with a secret (see below).
 
 ### Secrets
 

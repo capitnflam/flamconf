@@ -127,6 +127,8 @@ func TestIsTemplate(t *testing.T) {
 }
 
 func TestSecrets(t *testing.T) {
+	t.Setenv("FLAMCONF_TEST_TOKEN", "from-env")
+	t.Setenv("FLAMCONF_TEST_EMPTY", "")
 	data := testData("/home/flam")
 	data.Secrets = func(name string) (string, error) {
 		if name == "token" {
@@ -140,6 +142,8 @@ func TestSecrets(t *testing.T) {
 	}{
 		{name: "used", text: `token={{ secret "token" }}`, want: "token=s3cret", used: true},
 		{name: "not used", text: "{{ .OS }}", want: "linux"},
+		{name: "env value", text: `token={{ env "FLAMCONF_TEST_TOKEN" }}`, want: "token=from-env", used: true},
+		{name: "empty env", text: `token={{ env "FLAMCONF_TEST_EMPTY" }}`, want: "token="},
 		{name: "unknown", text: `{{ secret "nope" }}`, wantErr: "no secret nope"},
 		{name: "hidden from templates", text: `{{ if .Secrets }}visible{{ else }}hidden{{ end }}`, want: "hidden"},
 	} {

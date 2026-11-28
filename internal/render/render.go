@@ -129,13 +129,22 @@ func Text(name, text string, data Data) ([]byte, error) {
 }
 
 // TextWithSecrets renders a template like Text, and reports whether it used
-// a secret, so whatever holds the output can be kept private.
+// a secret, so whatever holds the output can be kept private. A value read
+// with env counts as a secret: environment variables often hold tokens, and
+// flamconf can't tell which.
 func TextWithSecrets(name, text string, data Data) (out []byte, usedSecret bool, err error) {
 	lookup := data.Secrets
 	data.Secrets = nil // only through the secret function
 	fm := template.FuncMap{}
 	for k, v := range funcs {
 		fm[k] = v
+	}
+	fm["env"] = func(name string) (string, error) {
+		v, err := envValue(name)
+		if v != "" {
+			usedSecret = true
+		}
+		return v, err
 	}
 	fm["secret"] = func(name string) (string, error) {
 		usedSecret = true
