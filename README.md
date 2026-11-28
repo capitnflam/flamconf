@@ -68,6 +68,7 @@ through it step by step.
 ```sh
 flamconf init https://github.com/you/dotfiles   # or a local folder
 flamconf init --new ~/dotfiles                  # start a new registry with an example module
+flamconf layer add ~/dotfiles                   # stack a personal registry on top of a team one
 flamconf list                                   # modules in the registry
 flamconf show zsh                               # files, variables, suggested commands
 flamconf show nvim --os windows                 # the same, as seen on another OS
@@ -84,23 +85,27 @@ flamconf status                                 # which installed files match th
 flamconf diff                                   # what install would change, as a diff
 flamconf doctor                                 # drifted files, broken links, missing tools
 flamconf lint .                                 # check a registry you are writing for mistakes
-flamconf update                                 # pull the registry, show what changed, install again
+flamconf update                                 # pull the registry and layers, show what changed, install again
 flamconf uninstall nvim                         # remove a module's files
 flamconf restore latest                         # put back files install --backup moved aside
 flamconf completion zsh                         # shell completions
 ```
 
 Any command can use a registry folder directly with `--registry <folder>`
-instead of the one set by `init`.
+instead of the one set by `init`; repeat it to stack several as layers.
 
 ## Documentation
+
+The documentation is published at
+<https://capitnflam.github.io/flamconf/>, built from [`docs/`](docs).
 
 - [Installing flamconf](docs/install.md): Homebrew, Scoop, release
   downloads, `go install`, shell completions.
 - [Quickstart](docs/quickstart.md): make a registry, install it, change it.
 - [Registry reference](docs/registry.md): `registry.yaml` and every
   `module.yaml` field: files and folder trees, links and copies, once-only
-  files, templates, secrets, tools and suggested commands.
+  files, templates, secrets, tools and suggested commands, and layering a
+  personal registry on a team one.
 - [Commands](docs/commands.md): every command and flag, install files, and
   the `status` states.
 - [How files are installed](docs/files.md): tracking, files in the way, the

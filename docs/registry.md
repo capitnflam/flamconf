@@ -3,7 +3,7 @@
 A **registry** is where you keep your configs: a git repo or a local folder
 holding a `registry.yaml` and one folder per **module**. A module is a set of
 files that install together, such as your zsh config, described by its
-`module.yaml`. [`examples/registry`](../examples/registry) is a complete
+`module.yaml`. [`examples/registry`](https://github.com/capitnflam/flamconf/tree/main/examples/registry) is a complete
 registry using every feature below.
 
 ## Layout
@@ -342,7 +342,7 @@ copy. `flamconf diff` doesn't show such files' contents, only that they
 differ. `status`, `diff` and `doctor` render templates as install does, so
 they look secrets up too. The secrets command comes only from your machine
 config, never from the registry: a module still can't make flamconf run
-anything. See [`examples/registry/npm`](../examples/registry/npm).
+anything. See [`examples/registry/npm`](https://github.com/capitnflam/flamconf/tree/main/examples/registry/npm).
 
 ### Tools
 
@@ -379,9 +379,39 @@ and `flamconf doctor` prints them next to a missing tool. Only the command for
 the current platform is shown, and a command with no entry for it is left
 out.
 
+## Layering registries
+
+Several registries can be stacked as **layers**, for example a personal
+registry on top of a shared team one. The registry set by `flamconf init` is
+the base, and `flamconf layer add` puts more on top of it, each a local
+folder or a git URL (see [`layer`](commands.md#layer)). For one command,
+repeat `--registry` instead: `--registry ~/team --registry ~/dotfiles`
+stacks them in that order, the last on top.
+
+- Every module of every layer can be installed.
+- A module in a higher layer **replaces** the module of the same name in the
+  layers below it, as a whole: its files, variables, requirements and
+  commands are the only ones used. To change one file of a team module,
+  copy the module into your layer and change it there.
+- A module can [require](#requiring-other-modules) modules of any layer, so
+  a personal `zsh` can require the team's `git`. Requirements are checked
+  once the layers are stacked, so a layer like that is only valid on top of
+  the one it builds on.
+- Each layer needs a `name` of its own in `registry.yaml`: the `layer`
+  commands, `flamconf list` and `flamconf show` name layers by it.
+
+```console
+$ flamconf list
+MODULE  LAYER                      PLATFORMS  DESCRIPTION
+git     team                       all        Git identity and aliases
+nvim    personal                   all        My Neovim config
+zsh     personal (overrides team)  all        My zsh
+```
+
 ## Checking a registry
 
 `flamconf lint <folder>` checks a registry you are writing without installing
 anything: templates that don't parse, variables used but not declared (or
 declared but not used), and file entries with no `dest` for a platform the
-module supports. See [`lint`](commands.md#lint).
+module supports. Give it several folders to check them as layers, the last
+on top: `flamconf lint ~/team ~/dotfiles`. See [`lint`](commands.md#lint).
