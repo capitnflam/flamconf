@@ -59,12 +59,15 @@ flamconf status                                 # is everything in sync?
 flamconf update                                 # pull the registry, install again
 ```
 
-The [quickstart](docs/quickstart.md) walks through it step by step.
+To start from scratch, `flamconf init --new ~/dotfiles` creates a registry
+like this one and uses it. The [quickstart](docs/quickstart.md) walks
+through it step by step.
 
 ## Usage
 
 ```sh
 flamconf init https://github.com/you/dotfiles   # or a local folder
+flamconf init --new ~/dotfiles                  # start a new registry with an example module
 flamconf list                                   # modules in the registry
 flamconf show zsh                               # files, variables, suggested commands
 flamconf show nvim --os windows                 # the same, as seen on another OS

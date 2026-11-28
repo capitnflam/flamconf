@@ -1,7 +1,7 @@
 # Commands
 
 ```
-flamconf init <git-url | path>     point this machine at a registry
+flamconf init <git-url | path>     point this machine at a registry, or start one with --new
 flamconf list                      list the registry's modules
 flamconf show <module>             show a module's files, variables and commands
 flamconf install [module...]       install modules, or bring installed ones up to date
@@ -29,6 +29,7 @@ A command that fails prints `error: ...` and exits with status 1.
 ```sh
 flamconf init https://github.com/you/dotfiles
 flamconf init ~/dotfiles
+flamconf init --new ~/dotfiles
 ```
 
 Points this machine at a registry and saves it in the machine config.
@@ -46,6 +47,25 @@ installed modules and answers.
 | Flag | Meaning |
 | --- | --- |
 | `--force` | Replace a registry that is already cloned. Without it, `init` with a URL stops if there is one. |
+| `--new` | Create a new registry in the folder, then use it. See below. |
+
+### Starting a new registry
+
+```console
+$ flamconf init --new ~/dotfiles
+Created a new registry in /home/you/dotfiles with an example module, git.
+Using registry "dotfiles" from /home/you/dotfiles (1 modules).
+...
+```
+
+`--new` writes a registry into the folder and uses it where it is: a
+`registry.yaml` named after the folder, a short `README.md`, and an example
+`git` module (a `module.yaml` asking for your name and email, and a
+`gitconfig.tmpl` template installed as `~/.gitconfig`). The folder can be new
+or empty; `init --new` refuses a folder with anything in it, so it never
+overwrites files. It doesn't run git: make the folder a repo and push it
+yourself to use it on other machines. `--new` can't be combined with
+`--force`.
 
 ## `list`
 

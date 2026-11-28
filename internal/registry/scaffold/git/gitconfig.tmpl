@@ -1,0 +1,10 @@
+[user]
+  name = {{ .Vars.name }}
+  email = {{ .Vars.email }}
+{{- if eq .OS "windows" }}
+[core]
+  autocrlf = true
+{{- end }}
+[alias]
+  st = status -sb
+  co = checkout
