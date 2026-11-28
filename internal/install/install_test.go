@@ -456,3 +456,45 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 		}
 	}
 }
+
+func TestApplyAroundLeavesConflictsAlone(t *testing.T) {
+	e := newEnv(t, demoModule)
+	e.install("demo")
+
+	// The user edits the installed copy and replaces the template's link
+	// with a file of their own, then the registry changes.
+	writeFiles(t, e.home, map[string]string{".copied.conf": "edited\n"})
+	os.Remove(e.path(".demorc"))
+	writeFiles(t, e.home, map[string]string{".demorc": "mine\n"})
+	writeFiles(t, e.reg, map[string]string{
+		"demo/copied.conf":     "copied v2\n",
+		"demo/rc.tmpl":         "EDITOR={{ .Vars.editor }} v2\n",
+		"demo/tree/sub/b.tmpl": "b v2 for {{ .User }}\n",
+	})
+
+	p := e.plan("demo")
+	if len(p.Conflicts) != 2 {
+		t.Fatalf("conflicts = %+v", p.Conflicts)
+	}
+	if err := ApplyAround(p, e.st, e.opts()); err != nil {
+		t.Fatal(err)
+	}
+	for rel, want := range map[string]string{
+		".copied.conf":            "edited\n",
+		".demorc":                 "mine\n",
+		".config/demo/tree/sub/b": "b v2 for flam\n",
+	} {
+		if got, _ := os.ReadFile(e.path(rel)); string(got) != want {
+			t.Errorf("%s holds %q, want %q", rel, got, want)
+		}
+	}
+	// The rendered copy of the template whose link was replaced is not
+	// updated either: nothing installed points to it.
+	if got, _ := os.ReadFile(filepath.Join(e.rendered, "demo", "rc")); string(got) != "EDITOR=nvim on linux\n" {
+		t.Errorf("rendered rc = %q", got)
+	}
+	// The edited copy keeps its record, so it still shows as edited.
+	if _, rec, ok := e.st.Owner(e.path(".copied.conf")); !ok || rec.SHA256 != digest([]byte("copied\n")) {
+		t.Errorf("copy record = %+v, %v", rec, ok)
+	}
+}

@@ -10,6 +10,7 @@ flamconf install [module...]       install modules, or bring installed ones up t
 flamconf adopt <path>...           move existing files into the registry and install them back
 flamconf edit <module>             edit a module's files in your editor, then install it again
 flamconf save [module...]          copy changes made to installed files back into the registry
+flamconf watch                     install again each time the registry changes, while you edit it
 flamconf status [module...]        show whether installed files match the registry
 flamconf diff [module...]          show what install would change, as diffs
 flamconf doctor [module...]        find problems with the installed modules
@@ -488,6 +489,52 @@ in place: if it is a git repository, commit and push the changes yourself.
 | --- | --- |
 | `--force` | Save copies even when their registry file changed too since install. |
 | `-n`, `--dry-run` | Show what would be saved, without changing anything. |
+
+## `watch`
+
+```console
+$ flamconf watch
+Installed files are up to date.
+Watching ~/dotfiles for changes (Ctrl+C to stop).
+
+[14:02:11] 1 change in the registry
+git
+  updated   ~/.gitconfig (copy)
+
+[14:03:40] 2 changes in the registry
+zsh
+  updated   ~/.zshrc -> ~/.config/flamconf/rendered/zsh/zshrc
+Left alone (`flamconf diff` shows how each differs from the registry):
+  ~/.config/app/settings.json: a copy flamconf installed, edited since
+```
+
+Watches the registry, with every [layer](#layer) stacked on it (or each
+folder given with `--registry`), and each time a file in one of them changes,
+installs the modules on this machine again, as `flamconf install` with no module named
+does. Templates are rendered again and copies updated, so they follow your
+edits the way linked files already do. It starts by bringing the installed
+modules up to date, and runs until you stop it with Ctrl+C.
+
+- Changes that come close together, such as an editor saving or a
+  `git checkout`, are handled once, after `--debounce` without changes.
+  Changes inside `.git` folders are ignored.
+- It never overwrites a file changed in place since flamconf installed it (a
+  copy you edited, a link an app replaced with a plain file or that points
+  elsewhere), nor one flamconf did not create. Unlike `install`, which then
+  installs nothing, `watch` leaves just those files alone, lists each once,
+  and keeps the others up to date. `flamconf diff` shows them;
+  `flamconf save` or `flamconf install --backup` settles them.
+- It never asks anything. If a module gains a variable without a default,
+  that round installs nothing until you answer it with `flamconf install`.
+  A registry with a mistake in it (half-written YAML, say) is reported the
+  same way, and the next change tries again.
+- It works the same on Linux, macOS and Windows, using each system's file
+  change notifications. On macOS, each watched file uses a file descriptor,
+  so a very large registry can hit the open files limit (`ulimit -n`).
+
+| Flag | Meaning |
+| --- | --- |
+| `--debounce <duration>` | How long to wait after a change for more changes before installing (default `300ms`; for example `1s`). |
 
 ## `status`
 

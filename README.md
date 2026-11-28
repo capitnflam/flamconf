@@ -80,6 +80,7 @@ flamconf install                                # bring installed modules up to 
 flamconf adopt ~/.vimrc                         # move a file you have into the registry, link it back
 flamconf edit zsh                               # edit a module's files in $EDITOR, then install it again
 flamconf save                                   # copy edits of installed copies back into the registry
+flamconf watch                                  # re-render templates and copies as you edit the registry
 flamconf status                                 # which installed files match the registry
 flamconf diff                                   # what install would change, as a diff
 flamconf doctor                                 # drifted files, broken links, missing tools

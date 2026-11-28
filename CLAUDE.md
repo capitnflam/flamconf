@@ -74,6 +74,7 @@ internal/backup/     keeping files moved out of the way, and putting them back
 internal/diff/       unified diffs of text, for `flamconf diff`
 internal/doctor/     turning status and missing tools into findings, for `flamconf doctor`, and linting registries, for `flamconf lint`
 internal/editor/     finding the user's editor and opening files in it, for `flamconf edit`
+internal/watch/      reporting changes to the registry folders (every layer), debounced, for `flamconf watch`
 examples/registry/   a complete example registry, used by tests
 docs/                user documentation, linked from the README
 scripts/sandbox/     Docker image for trying flamconf by hand (scripts/sandbox.sh)
