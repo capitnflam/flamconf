@@ -43,3 +43,14 @@ jobs:
           distribution: goreleaser
           version: '~> v2'
           args: release --snapshot --clean --skip=publish
+
+  # Builds the Docker sandbox from scripts/sandbox.sh and installs a module
+  # in it, so the manual-testing setup keeps working as flamconf changes.
+  sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >-
+          scripts/sandbox.sh sh -c 'flamconf install zsh git
+          --set git.name=CI --set git.email=ci@example.com --set zsh.editor=nvim
+          && flamconf status && flamconf doctor'
