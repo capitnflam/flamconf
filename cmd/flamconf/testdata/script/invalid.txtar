@@ -1,0 +1,32 @@
+# A registry where modules require each other in a loop is invalid: commands
+# report it and change nothing.
+
+! exec flamconf --registry loop list
+stderr 'error: '
+stderr 'loop|cycle'
+
+! exec flamconf --registry loop install a
+! exists home/.a
+
+! exec flamconf init loop
+! exists $CONFIG/config.yaml
+
+# An unknown module is an error too.
+! exec flamconf --registry ok install nope
+stderr 'nope'
+
+-- loop/registry.yaml --
+name: loop
+-- loop/a/module.yaml --
+name: a
+requires: [b]
+files:
+  - src: a
+    dest: ~/.a
+-- loop/a/a --
+a
+-- loop/b/module.yaml --
+name: b
+requires: [a]
+-- ok/registry.yaml --
+name: ok

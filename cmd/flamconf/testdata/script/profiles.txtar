@@ -1,0 +1,89 @@
+# An install file lists modules and answers; profiles add more, later ones
+# winning. when rules pick the file for this OS.
+
+exec flamconf --registry registry install --file machine.yaml --profile work
+stdout 'Using profile work.'
+grep 'email = me@work.example.com' home/.gitlike
+exists home/.work
+! exists home/.server
+
+exec flamconf --registry registry install --file machine.yaml --profile work,server
+grep 'email = server@example.com' home/.gitlike
+exists home/.server
+
+# when: the file for this OS is installed, and only that one.
+[linux] cmp home/.os.conf registry/os/linux.conf
+[darwin] cmp home/.os.conf registry/os/darwin.conf
+[windows] cmp home/.os.conf registry/os/windows.conf
+[!windows] exists home/.unix.conf
+[windows] ! exists home/.unix.conf
+
+-- machine.yaml --
+modules:
+  gitlike:
+    vars:
+      email: me@example.com
+  os:
+profiles:
+  work:
+    modules:
+      gitlike:
+        vars:
+          email: me@work.example.com
+      work:
+  server:
+    modules:
+      gitlike:
+        vars:
+          email: server@example.com
+      server:
+-- registry/registry.yaml --
+name: e2e
+-- registry/gitlike/module.yaml --
+name: gitlike
+variables:
+  email:
+    prompt: Email
+files:
+  - src: gitlike.tmpl
+    dest: ~/.gitlike
+-- registry/gitlike/gitlike.tmpl --
+email = {{ .Vars.email }}
+-- registry/work/module.yaml --
+name: work
+files:
+  - src: work
+    dest: ~/.work
+-- registry/work/work --
+work
+-- registry/server/module.yaml --
+name: server
+files:
+  - src: server
+    dest: ~/.server
+-- registry/server/server --
+server
+-- registry/os/module.yaml --
+name: os
+files:
+  - src: linux.conf
+    dest: ~/.os.conf
+    when: {os: linux}
+  - src: darwin.conf
+    dest: ~/.os.conf
+    when: {os: darwin}
+  - src: windows.conf
+    dest: ~/.os.conf
+    when: {os: windows}
+  - src: unix.conf
+    dest: ~/.unix.conf
+    when:
+      os: [linux, darwin]
+-- registry/os/linux.conf --
+linux
+-- registry/os/darwin.conf --
+darwin
+-- registry/os/windows.conf --
+windows
+-- registry/os/unix.conf --
+unix
