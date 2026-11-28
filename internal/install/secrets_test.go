@@ -1,6 +1,8 @@
 package install
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -60,5 +62,51 @@ func TestSecretFilesArePrivate(t *testing.T) {
 		if want := s.Dest != e.path(".demorc"); s.Secret != want || s.State != InSync {
 			t.Errorf("%s: Secret = %v, state %v", s.Dest, s.Secret, s.State)
 		}
+	}
+}
+
+// A secret written over a file others can read is never readable by them,
+// not even while it is being written.
+func TestWriteFileNarrowsPermissionFirst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ignores Unix permissions")
+	}
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	orig := writeContent
+	t.Cleanup(func() { writeContent = orig })
+	checked := false
+	writeContent = func(name string, data []byte, perm os.FileMode) error {
+		fi, err := os.Stat(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			return orig(name, data, perm) // created with perm
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		checked = true
+		if got := fi.Mode().Perm(); got != SecretPerm {
+			t.Errorf("mode while writing = %v, want %v", got, SecretPerm)
+		}
+		return orig(name, data, perm)
+	}
+	if err := writeFile(path, []byte("token=s3cret\n"), SecretPerm); err != nil {
+		t.Fatal(err)
+	}
+	if !checked {
+		t.Fatal("writeFile didn't write through writeContent")
+	}
+	if fi, _ := os.Stat(path); fi.Mode().Perm() != SecretPerm {
+		t.Errorf("mode = %v, want %v", fi.Mode().Perm(), SecretPerm)
+	}
+	// A file that doesn't exist yet is created with perm.
+	fresh := filepath.Join(t.TempDir(), "fresh")
+	if err := writeFile(fresh, []byte("x\n"), SecretPerm); err != nil {
+		t.Fatal(err)
 	}
 }
