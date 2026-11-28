@@ -29,7 +29,8 @@ Besides testscript's own commands (`exec`, `stdout`, `cmp`, `exists`, ...):
 - `isfile path`: `path` is a regular file, not a link.
 - `[symlinks]`: true where symlinks can be created (on Windows, only with
   Developer Mode or an elevated shell). Scenarios that check links start with
-  `[!symlinks] skip`.
+  `[!symlinks] skip`. With `FLAMCONF_E2E_REQUIRE_SYMLINKS=1` set, as in CI,
+  it fails instead of skipping.
 - `env FLAMCONF_E2E_NO_SYMLINKS=1` makes flamconf act as on a machine where
   symlinks can't be created, to test the copy fallback on every OS.
 

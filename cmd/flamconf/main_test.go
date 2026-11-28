@@ -19,6 +19,11 @@ import (
 // symlinks can't be created, so the copy fallback is tested on every OS.
 const envNoSymlinks = "FLAMCONF_E2E_NO_SYMLINKS"
 
+// envRequireSymlinks, set when running the tests, makes [symlinks] fail
+// instead of skipping scenarios where symlinks can't be created, so CI
+// can't skip them unnoticed.
+const envRequireSymlinks = "FLAMCONF_E2E_REQUIRE_SYMLINKS"
+
 func TestMain(m *testing.M) {
 	testscript.Main(m, map[string]func(){
 		"flamconf": func() {
@@ -94,7 +99,11 @@ func condition(cond string) (bool, error) {
 		return false, err
 	}
 	defer os.RemoveAll(dir)
-	return install.CheckSymlinks(dir, runtime.GOOS) == nil, nil
+	err = install.CheckSymlinks(dir, runtime.GOOS)
+	if err != nil && os.Getenv(envRequireSymlinks) != "" {
+		return false, fmt.Errorf("%s is set, but %v", envRequireSymlinks, err)
+	}
+	return err == nil, nil
 }
 
 // cmdIsLink checks that path is a symlink and, with a target, that it points
