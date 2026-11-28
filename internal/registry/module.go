@@ -66,9 +66,17 @@ var moduleNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 // Module is one installable unit in a registry.
 type Module struct {
 	// Dir is the absolute path of the module folder.
-	Dir         string `yaml:"-"`
-	Name        string `yaml:"name"`
-	Description string `yaml:"description"`
+	Dir string `yaml:"-"`
+	// Root is the absolute path of the registry the module comes from:
+	// with layered registries, the layer that provides it.
+	Root string `yaml:"-"`
+	// Layer is the name of the registry the module comes from.
+	Layer string `yaml:"-"`
+	// Overrides names the lower layers that also have a module of this
+	// name, lowest first. This module replaces theirs as a whole.
+	Overrides   []string `yaml:"-"`
+	Name        string   `yaml:"name"`
+	Description string   `yaml:"description"`
 	// Platforms lists the OSes the module supports. Empty means all.
 	Platforms []string            `yaml:"platforms"`
 	Requires  []string            `yaml:"requires"`
