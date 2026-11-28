@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -16,32 +18,140 @@ import (
 // installed again, here or on another machine. Variables it leaves out are
 // asked as usual.
 //
+// Profiles let one file serve several kinds of machine: each adds modules
+// and answers on top of the top-level ones, and is picked by name or by the
+// machine's hostname.
+//
 //	modules:
 //	  git:
 //	    vars:
 //	      email: me@example.com
 //	  nvim:
+//	profiles:
+//	  work:
+//	    hosts: [WORK-LAPTOP, build-*]
+//	    modules:
+//	      git:
+//	        vars:
+//	          email: me@work.example.com
 type InstallFile struct {
 	// Modules maps a module name to its answers. A module with nothing to
-	// answer can be listed with an empty value.
+	// answer can be listed with an empty value. Every machine gets them.
+	Modules map[string]ModuleConfig `yaml:"modules"`
+	// Profiles maps a profile name to the modules it adds.
+	Profiles map[string]Profile `yaml:"profiles"`
+}
+
+// Profile is a set of modules and answers for one kind of machine.
+type Profile struct {
+	// Hosts are hostname patterns (`*` and `?` wildcards, any case) that pick
+	// this profile when none is named.
+	Hosts []string `yaml:"hosts"`
+	// Modules are installed along with the file's top-level modules. An
+	// answer here replaces the top-level answer to the same variable.
 	Modules map[string]ModuleConfig `yaml:"modules"`
 }
 
-// ModuleNames returns the file's module names, sorted.
+// Selection is what an install file gives one machine.
+type Selection struct {
+	// Profile is the profile used, or "" for none.
+	Profile string
+	// Host is the hostname pattern that picked Profile, or "" if it was
+	// named or none was used.
+	Host string
+	// Modules are the top-level modules merged with the profile's.
+	Modules map[string]ModuleConfig
+}
+
+// ModuleNames returns the selection's module names, sorted.
+func (s *Selection) ModuleNames() []string {
+	return sortedKeys(s.Modules)
+}
+
+// ModuleNames returns the file's top-level module names, sorted.
 func (f *InstallFile) ModuleNames() []string {
-	names := make([]string, 0, len(f.Modules))
-	for n := range f.Modules {
-		names = append(names, n)
+	return sortedKeys(f.Modules)
+}
+
+// ProfileNames returns the file's profile names, sorted.
+func (f *InstallFile) ProfileNames() []string {
+	return sortedKeys(f.Profiles)
+}
+
+// Select picks the modules and answers for a machine. A named profile is
+// used as is; otherwise the profile whose hosts match hostname, if any.
+// Matching more than one profile is an error, as is ending with no modules.
+func (f *InstallFile) Select(profile, hostname string) (*Selection, error) {
+	sel := &Selection{Profile: profile}
+	if profile != "" {
+		if _, ok := f.Profiles[profile]; !ok {
+			if len(f.Profiles) == 0 {
+				return nil, fmt.Errorf("no profile %q: the file has no profiles", profile)
+			}
+			return nil, fmt.Errorf("no profile %q; the file has %s", profile, strings.Join(f.ProfileNames(), ", "))
+		}
+	} else {
+		var matched []string
+		for _, name := range f.ProfileNames() {
+			if host, ok := f.Profiles[name].matches(hostname); ok {
+				matched = append(matched, name)
+				sel.Profile, sel.Host = name, host
+			}
+		}
+		if len(matched) > 1 {
+			return nil, fmt.Errorf("host %q matches profiles %s; pick one with --profile", hostname, strings.Join(matched, ", "))
+		}
 	}
-	sort.Strings(names)
-	return names
+
+	sel.Modules = map[string]ModuleConfig{}
+	for name, mc := range f.Modules {
+		sel.Modules[name] = ModuleConfig{Vars: copyVars(mc.Vars)}
+	}
+	if sel.Profile != "" {
+		for name, mc := range f.Profiles[sel.Profile].Modules {
+			merged := sel.Modules[name]
+			if merged.Vars == nil && len(mc.Vars) > 0 {
+				merged.Vars = map[string]any{}
+			}
+			for k, v := range mc.Vars {
+				merged.Vars[k] = v
+			}
+			sel.Modules[name] = merged
+		}
+	}
+	if len(sel.Modules) == 0 {
+		if len(f.Profiles) > 0 {
+			return nil, fmt.Errorf("no profile matches host %q and the file lists no modules for every machine; pick one with --profile (%s)", hostname, strings.Join(f.ProfileNames(), ", "))
+		}
+		return nil, errors.New("no modules listed")
+	}
+	return sel, nil
+}
+
+// matches reports whether hostname, or its first label (before any dot),
+// matches one of the profile's host patterns, ignoring case, and which one.
+func (p Profile) matches(hostname string) (string, bool) {
+	if hostname == "" {
+		return "", false
+	}
+	host := strings.ToLower(hostname)
+	short, _, _ := strings.Cut(host, ".")
+	for _, pattern := range p.Hosts {
+		lp := strings.ToLower(pattern)
+		for _, h := range []string{host, short} {
+			if ok, _ := path.Match(lp, h); ok {
+				return pattern, true
+			}
+		}
+	}
+	return "", false
 }
 
 // LoadInstallFile reads an install file. Unknown fields are an error, so a
 // typo doesn't silently drop an answer, and so is a variable whose value is a
-// list or a map.
-func LoadInstallFile(path string) (*InstallFile, error) {
-	data, err := os.ReadFile(path)
+// list or a map, a profile with no modules, or a malformed host pattern.
+func LoadInstallFile(file string) (*InstallFile, error) {
+	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
@@ -50,28 +160,65 @@ func LoadInstallFile(path string) (*InstallFile, error) {
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("%s: file is empty", path)
+			return nil, fmt.Errorf("%s: file is empty", file)
 		}
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	if len(f.Modules) == 0 {
-		return nil, fmt.Errorf("%s: no modules listed", path)
+	if len(f.Modules) == 0 && len(f.Profiles) == 0 {
+		return nil, fmt.Errorf("%s: no modules listed", file)
 	}
-	for _, mod := range f.ModuleNames() {
-		vars := f.Modules[mod].Vars
-		names := make([]string, 0, len(vars))
-		for n := range vars {
-			names = append(names, n)
+	if err := checkModules(f.Modules, ""); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	for _, name := range f.ProfileNames() {
+		p := f.Profiles[name]
+		if len(p.Modules) == 0 {
+			return nil, fmt.Errorf("%s: profile %s lists no modules", file, name)
 		}
-		sort.Strings(names)
-		for _, n := range names {
-			switch vars[n].(type) {
-			case map[string]any, []any:
-				return nil, fmt.Errorf("%s: %s variable %q must be a single value, not a list or map", path, mod, n)
-			case nil:
-				return nil, fmt.Errorf("%s: %s variable %q has no value; leave it out to be asked", path, mod, n)
+		for _, h := range p.Hosts {
+			if _, err := path.Match(strings.ToLower(h), ""); err != nil || h == "" {
+				return nil, fmt.Errorf("%s: profile %s: bad host pattern %q", file, name, h)
 			}
+		}
+		if err := checkModules(p.Modules, "profile "+name+": "); err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
 		}
 	}
 	return &f, nil
+}
+
+// checkModules makes sure each answer is a single value.
+func checkModules(mods map[string]ModuleConfig, where string) error {
+	for _, mod := range sortedKeys(mods) {
+		vars := mods[mod].Vars
+		for _, n := range sortedKeys(vars) {
+			switch vars[n].(type) {
+			case map[string]any, []any:
+				return fmt.Errorf("%s%s variable %q must be a single value, not a list or map", where, mod, n)
+			case nil:
+				return fmt.Errorf("%s%s variable %q has no value; leave it out to be asked", where, mod, n)
+			}
+		}
+	}
+	return nil
+}
+
+func copyVars(vars map[string]any) map[string]any {
+	if vars == nil {
+		return nil
+	}
+	out := make(map[string]any, len(vars))
+	for k, v := range vars {
+		out[k] = v
+	}
+	return out
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
