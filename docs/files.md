@@ -112,16 +112,17 @@ Set `FLAMCONF_CONFIG_DIR` to use another folder.
 
 | What | Where in it |
 | --- | --- |
-| Machine config: the registry, installed modules, variable answers, `secrets.command` | `config.yaml` |
+| Machine config: the registry and its layers, installed modules, variable answers, `secrets.command` | `config.yaml` |
 | The files flamconf installed | `state.yaml` |
 | A git registry cloned by `flamconf init` | `registry/` |
+| Git layers cloned by `flamconf layer add`, one folder each | `layers/` |
 | Rendered templates, which installed links point to | `rendered/` |
 | Files moved out of the way by `--backup` | `backups/` |
 | Secrets for templates (yours to write, `chmod 600`) | `secrets.yaml` |
 
-Installed links point into `registry/` and `rendered/`, so don't delete them
-while modules are installed. If `registry/` is deleted anyway, `flamconf update`
-clones it again. flamconf keeps them here rather than in a cache
+Installed links point into `registry/`, `layers/` and `rendered/`, so don't
+delete them while modules are installed. If a clone in `registry/` or
+`layers/` is deleted anyway, `flamconf update` clones it again. flamconf keeps them here rather than in a cache
 folder, which the OS or you might clear.
 
 `config.yaml` is written by flamconf, but you can edit it, for example to set
@@ -133,6 +134,10 @@ registry:
   path: /home/you/.config/flamconf/registry
   git: true
   branch: work      # only when cloned with `init --branch`
+layers:             # added by `flamconf layer add`, lowest first
+  - name: personal
+    source: /home/you/dotfiles
+    path: /home/you/dotfiles
 modules:
   git:
     vars:
