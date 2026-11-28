@@ -1,0 +1,60 @@
+# A link inside a registry may point to another file of the registry, but
+# not out of it: install, save and edit refuse a registry file that leads
+# elsewhere on the machine, such as to a key in ~/.ssh.
+
+[!symlinks] skip 'needs symlinks'
+
+# A link to another module's file installs like that file.
+symlink registry/zsh/aliases -> ../common/aliases
+exec flamconf --registry registry install zsh
+cmp home/.aliases registry/common/aliases
+
+# A link out of the registry stops the install, and nothing is copied.
+symlink registry/keys/tree/key -> ../../../private/id_ed25519
+! exec flamconf --registry registry install keys
+stderr 'outside the registry'
+! exists home/.keys/key
+
+# save doesn't write through a registry file that became a link out.
+exec flamconf --registry registry install tool
+cp want/edited home/.tool.conf
+rm registry/tool/tool.conf
+symlink registry/tool/tool.conf -> ../../private/tool.conf
+! exec flamconf --registry registry save tool
+stderr 'outside the registry'
+cmp private/tool.conf want/private
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/common/aliases --
+alias ll='ls -l'
+-- registry/zsh/module.yaml --
+name: zsh
+files:
+  - src: aliases
+    dest: ~/.aliases
+    install: copy
+-- registry/keys/module.yaml --
+name: keys
+files:
+  - src: tree/
+    dest: ~/.keys
+    install: copy
+-- registry/keys/tree/readme --
+keys go here
+-- registry/tool/module.yaml --
+name: tool
+files:
+  - src: tool.conf
+    dest: ~/.tool.conf
+    install: copy
+-- registry/tool/tool.conf --
+setting=1
+-- private/id_ed25519 --
+not for the registry
+-- private/tool.conf --
+private=1
+-- want/private --
+private=1
+-- want/edited --
+setting=2

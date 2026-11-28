@@ -228,6 +228,9 @@ func expand(m Module, opts Options) ([]item, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", where, err)
 		}
+		if err := m.CheckInside(src); err != nil {
+			return nil, fmt.Errorf("%s: %w", where, err)
+		}
 		base := item{
 			module:  m.Name,
 			install: f.EffectiveInstall(),
@@ -259,6 +262,9 @@ func expand(m Module, opts Options) ([]item, error) {
 			}
 			if !info.Mode().IsRegular() {
 				return nil
+			}
+			if err := m.CheckInside(path); err != nil {
+				return err
 			}
 			rel, err := filepath.Rel(src, path)
 			if err != nil {
