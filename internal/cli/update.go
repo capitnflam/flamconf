@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/capitnflam/flamconf/internal/config"
-	"github.com/capitnflam/flamconf/internal/install"
 	"github.com/capitnflam/flamconf/internal/registry"
 )
 
@@ -36,7 +35,7 @@ commits that would be pulled, without pulling them.`,
 			return runUpdate(cmd, opts, backup, dryRun)
 		},
 	}
-	cmd.Flags().BoolVar(&backup, "backup", false, "move files that are in the way aside to <name>"+install.BackupSuffix)
+	cmd.Flags().BoolVar(&backup, "backup", false, backupUsage)
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "show what would be pulled without changing anything")
 	return cmd
 }

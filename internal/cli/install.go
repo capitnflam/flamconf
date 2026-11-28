@@ -41,7 +41,8 @@ YAML file, so the same setup can be installed again on any machine. Variables
 the file leaves out are asked as usual.
 
 flamconf never overwrites a file it did not create. If one is in the way,
-nothing is installed; --backup moves such files aside first.`,
+nothing is installed; --backup moves such files into flamconf's backups
+folder first.`,
 		Example: `  flamconf install zsh nvim
   flamconf install git --set git.email=me@example.com
   flamconf install --file machine.yaml
@@ -53,7 +54,7 @@ nothing is installed; --backup moves such files aside first.`,
 	}
 	cmd.Flags().StringArrayVar(&sets, "set", nil, "set a variable, as module.variable=value (repeatable)")
 	cmd.Flags().StringVarP(&file, "file", "f", "", "install the modules listed in this file, with its variable answers")
-	cmd.Flags().BoolVar(&backup, "backup", false, "move files that are in the way aside to <name>"+install.BackupSuffix)
+	cmd.Flags().BoolVar(&backup, "backup", false, backupUsage)
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "show what would change without changing anything")
 	_ = cmd.MarkFlagFilename("file", "yaml", "yml")
 	return cmd
@@ -141,7 +142,11 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		})
 	}
 
-	iopts := install.Options{GOOS: goos, RenderedDir: renderedDir, Backup: backup}
+	backupsDir, err := config.BackupsDir()
+	if err != nil {
+		return err
+	}
+	iopts := install.Options{GOOS: goos, RenderedDir: renderedDir, Backup: backup, BackupsDir: backupsDir}
 	linkErr := setLinkFallback(&iopts)
 	plan, err := install.Build(inputs, st, iopts)
 	if err != nil {
@@ -152,7 +157,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		for _, c := range plan.Conflicts {
 			fmt.Fprintf(errOut, "  %s: %s\n", tilde(c.Dest, facts.Home), c.Reason)
 		}
-		fmt.Fprintf(errOut, "Move them away, or pass --backup to have flamconf rename them to <name>%s.\n", install.BackupSuffix)
+		fmt.Fprintln(errOut, "Move them away, or pass --backup to have flamconf move them into its backups folder.")
 		return fmt.Errorf("%s in the way", count(len(plan.Conflicts), "file is", "files are"))
 	}
 
@@ -181,6 +186,9 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	}
 	printPlan(out, plan, facts.Home, true)
 	warnFallback(errOut, plan, linkErr, true)
+	if plan.BackupID != "" {
+		fmt.Fprintf(out, "\nFiles that were in the way are in backup %s, in %s.\n", plan.BackupID, tilde(filepath.Join(backupsDir, plan.BackupID), facts.Home))
+	}
 
 	var lines []string
 	for _, m := range mods {
@@ -196,6 +204,9 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	}
 	return nil
 }
+
+// backupUsage describes the --backup flag of install and update.
+const backupUsage = "move files that are in the way into flamconf's backups folder"
 
 // parseSets reads --set module.variable=value flags. Each must name a
 // variable of a module being installed.
@@ -290,7 +301,11 @@ func printPlan(w io.Writer, plan *install.Plan, home string, done bool) {
 		case install.Adopt:
 			line += " [had the same content]"
 		case install.Replace:
-			line += " [old one moved to " + tilde(a.Backup, home) + "]"
+			if done {
+				line += " [old one backed up]"
+			} else {
+				line += " [old one backed up first]"
+			}
 		}
 		fmt.Fprintln(w, line)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/capitnflam/flamconf/internal/backup"
 	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/install"
 )
@@ -141,12 +142,30 @@ func TestInstallConflict(t *testing.T) {
 		t.Errorf("output:\n%s", out)
 	}
 
+	out, err = run(t, append(args, "--backup", "--dry-run")...)
+	if err != nil || !strings.Contains(out, "[old one backed up first]") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".gitconfig")); !strings.Contains(string(b), "mine") {
+		t.Error("dry run must not move the file")
+	}
+
 	out, err = run(t, append(args, "--backup")...)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if b, _ := os.ReadFile(filepath.Join(home, ".gitconfig"+install.BackupSuffix)); !strings.Contains(string(b), "mine") {
-		t.Errorf("backup = %q", b)
+	if !strings.Contains(out, "[old one backed up]") || !strings.Contains(out, "are in backup 2") {
+		t.Errorf("output:\n%s", out)
+	}
+	backups, _ := config.BackupsDir()
+	b, err := backup.Open(backups, backup.Latest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, ok := b.Find(filepath.Join(home, ".gitconfig")); !ok {
+		t.Errorf("backup entries = %+v", b.Entries)
+	} else if got, _ := os.ReadFile(b.Path(e)); !strings.Contains(string(got), "mine") {
+		t.Errorf("backup = %q", got)
 	}
 }
 

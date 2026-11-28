@@ -18,7 +18,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/capitnflam/flamconf/internal/backup"
 	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/registry"
 	"github.com/capitnflam/flamconf/internal/render"
@@ -27,10 +29,6 @@ import (
 // SecretPerm is the permission of files holding a rendered secret: the
 // rendered copy and any installed copy. (Windows ignores it.)
 const SecretPerm fs.FileMode = 0o600
-
-// BackupSuffix is added to the name of a file moved out of the way by
-// Options.Backup.
-const BackupSuffix = ".flamconf-bak"
 
 // Module is a module to install with the data its templates are filled with.
 type Module struct {
@@ -44,9 +42,11 @@ type Options struct {
 	GOOS string
 	// RenderedDir is the folder rendered templates are written to.
 	RenderedDir string
-	// Backup moves files that are in the way aside (adding BackupSuffix)
-	// instead of reporting them as conflicts.
+	// Backup moves files that are in the way into a new backup in
+	// BackupsDir, instead of reporting them as conflicts.
 	Backup bool
+	// BackupsDir is the folder backups are kept in (config.BackupsDir).
+	BackupsDir string
 	// CopyInsteadOfLinks installs files that would be links as copies,
 	// because symlinks can't be created here (see CheckSymlinks). Once they
 	// can, a plain install turns those copies back into links.
@@ -64,7 +64,7 @@ const (
 	// Adopt replaces a file flamconf did not install but that already holds
 	// exactly what flamconf would install, so nothing is lost.
 	Adopt
-	// Replace moves a file that is in the way aside, then installs.
+	// Replace moves a file that is in the way into a backup, then installs.
 	Replace
 	// Unchanged means the destination is already as it should be.
 	Unchanged
@@ -89,7 +89,8 @@ type Action struct {
 	Once bool
 	// Target is what a link points to.
 	Target string
-	// Backup is where Replace moves the file that is in the way.
+	// Backup is where Replace moved the file that was in the way, inside
+	// the plan's backup. Apply sets it.
 	Backup string
 	// Template is true when the file is rendered from a template.
 	Template bool
@@ -117,6 +118,8 @@ type Conflict struct {
 type Plan struct {
 	Actions   []Action
 	Conflicts []Conflict
+	// BackupID names the backup Apply moved files into, if any.
+	BackupID string
 }
 
 // NeedsSymlinks reports whether applying the plan creates symlinks.
@@ -380,11 +383,7 @@ func decide(it item, st *config.State, opts Options) (Action, *Conflict, error) 
 	}
 
 	if opts.Backup {
-		a.Kind, a.Backup = Replace, it.dest+BackupSuffix
-		if _, err := os.Lstat(a.Backup); err == nil {
-			return a, &Conflict{Module: it.module, Dest: it.dest,
-				Reason: reason + "; " + a.Backup + " already exists, so it can't be moved aside"}, nil
-		}
+		a.Kind = Replace
 		return a, nil, nil
 	}
 	return a, &Conflict{Module: it.module, Dest: it.dest, Reason: reason}, nil
@@ -422,13 +421,28 @@ func Apply(plan *Plan, st *config.State, opts Options) error {
 			return err
 		}
 	}
-	for _, a := range plan.Actions {
-		if err := apply(a); err != nil {
+	var bak *backup.Backup
+	for i := range plan.Actions {
+		a := &plan.Actions[i]
+		if a.Kind == Replace {
+			if opts.BackupsDir == "" {
+				return errors.New("no backups folder to move files in the way to")
+			}
+			if bak == nil {
+				bak = backup.New(opts.BackupsDir, time.Now())
+			}
+			e, err := bak.Save(a.Dest, a.Module)
+			if err != nil {
+				return fmt.Errorf("%s: backing up %s: %w", a.Module, a.Dest, err)
+			}
+			a.Backup, plan.BackupID = bak.Path(e), bak.ID
+		}
+		if err := apply(*a); err != nil {
 			return fmt.Errorf("%s: %s: %w", a.Module, a.Dest, err)
 		}
 		switch {
 		case a.tracked():
-			record(st, a)
+			record(st, *a)
 		case a.Kind == Remove || a.Kind == Untrack:
 			forget(st, a.Dest)
 		}
@@ -453,16 +467,12 @@ func apply(a Action) error {
 		}
 	}
 	switch a.Kind {
-	case Create:
+	case Create, Replace: // Apply has moved what was in the way to the backup
 		if err := os.MkdirAll(filepath.Dir(a.Dest), 0o755); err != nil {
 			return err
 		}
 	case Update, Adopt:
 		if err := os.Remove(a.Dest); err != nil {
-			return err
-		}
-	case Replace:
-		if err := os.Rename(a.Dest, a.Backup); err != nil {
 			return err
 		}
 	case Remove:

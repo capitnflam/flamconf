@@ -42,14 +42,33 @@ installed and each one is listed:
 $ flamconf install zsh
 These files are in the way, so nothing was installed:
   ~/.zshrc: a file flamconf did not create
-Move them away, or pass --backup to have flamconf rename them to <name>.flamconf-bak.
+Move them away, or pass --backup to have flamconf move them into its backups folder.
 error: 1 file is in the way
 ```
 
-Move them yourself, or pass `--backup` to have flamconf rename each one to
-`<name>.flamconf-bak` first. If that name is taken too, flamconf stops rather
-than overwrite it. A file that already holds exactly what flamconf would
-install is simply replaced.
+Move them yourself, or pass `--backup` to have flamconf move them into its
+`backups` folder first (see [Backups](#backups)). A file that already holds
+exactly what flamconf would install is simply replaced.
+
+## Backups
+
+`install --backup` (and `update --backup`) moves each file in the way into a
+new backup before installing: a folder in `backups/`, in flamconf's config
+folder, named after the time it was made, such as `20261128-150405`. It
+holds the files, links or folders that were moved, under `files/`, and a
+`manifest.yaml` saying where each one came from. Nothing is left next to your
+files, and a later backup never replaces an earlier one.
+
+```console
+$ flamconf install zsh --backup
+zsh
+  replaced  ~/.zshrc -> ~/.config/flamconf/rendered/zsh/zshrc [old one backed up]
+
+Files that were in the way are in backup 20261128-150405, in ~/.config/flamconf/backups/20261128-150405.
+```
+
+`--dry-run` with `--backup` shows which files would be backed up, without
+moving them.
 
 ## Windows and the copy fallback
 
@@ -94,6 +113,7 @@ Set `FLAMCONF_CONFIG_DIR` to use another folder.
 | The files flamconf installed | `state.yaml` |
 | A git registry cloned by `flamconf init` | `registry/` |
 | Rendered templates, which installed links point to | `rendered/` |
+| Files moved out of the way by `--backup` | `backups/` |
 | Secrets for templates (yours to write, `chmod 600`) | `secrets.yaml` |
 
 Installed links point into `registry/` and `rendered/`, so don't delete them

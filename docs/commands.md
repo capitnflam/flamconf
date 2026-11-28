@@ -141,7 +141,7 @@ warns (see [Windows and the copy fallback](files.md#windows-and-the-copy-fallbac
 | --- | --- |
 | `--set module.variable=value` | Give or change a variable's answer without being asked. Repeat it for several. The module must be one being installed. |
 | `-f`, `--file <file>` | Install the modules listed in this [install file](#install-files), with its answers. Modules named on the command line are installed too. |
-| `--backup` | Rename files in the way to `<name>.flamconf-bak` instead of stopping. |
+| `--backup` | Move files in the way into flamconf's [backups](files.md#backups) instead of stopping. |
 | `-n`, `--dry-run` | Show what would change, without changing anything. |
 
 ### Install files
