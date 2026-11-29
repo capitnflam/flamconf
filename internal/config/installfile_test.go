@@ -207,3 +207,45 @@ func TestInstallFileSelectNothing(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestExportRoundTrip(t *testing.T) {
+	cfg := &Config{
+		Vars: map[string]any{"email": "me@example.com", "editor": "nvim"},
+		Modules: map[string]ModuleConfig{
+			"git":  {Vars: map[string]any{"name": "Ada", "sign": true}},
+			"nvim": {},
+		},
+	}
+	dropDefaults := func(module, name string, _ any) bool {
+		return !(module == "" && name == "editor") && !(module == "git" && name == "sign")
+	}
+	data, err := cfg.Export(dropDefaults).Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "vars:\n  email: me@example.com\nmodules:\n  git:\n    vars:\n      name: Ada\n  nvim:\n"
+	if string(data) != want {
+		t.Errorf("Marshal =\n%s\nwant\n%s", data, want)
+	}
+
+	path := filepath.Join(t.TempDir(), "machine.yaml")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := LoadInstallFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Vars["email"] != "me@example.com" || f.Modules["git"].Vars["name"] != "Ada" {
+		t.Errorf("loaded %+v", f)
+	}
+	if _, ok := f.Modules["nvim"]; !ok {
+		t.Errorf("nvim missing from %v", f.Modules)
+	}
+
+	// Keeping everything keeps every answer.
+	all := cfg.Export(func(string, string, any) bool { return true })
+	if all.Vars["editor"] != "nvim" || all.Modules["git"].Vars["sign"] != true {
+		t.Errorf("Export(all) = %+v", all)
+	}
+}

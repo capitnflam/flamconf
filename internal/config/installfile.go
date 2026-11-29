@@ -309,3 +309,62 @@ func sortedKeys[V any](m map[string]V) []string {
 	sort.Strings(keys)
 	return keys
 }
+
+// Export returns an install file that sets up another machine like this
+// one: the installed modules, with their answers and the shared answers.
+// Answers for which keep returns false, such as those equal to the
+// variable's default, are left out (module is "" for a shared answer).
+func (c *Config) Export(keep func(module, name string, value any) bool) *InstallFile {
+	f := &InstallFile{Modules: map[string]ModuleConfig{}}
+	for _, n := range sortedKeys(c.Vars) {
+		if keep("", n, c.Vars[n]) {
+			if f.Vars == nil {
+				f.Vars = map[string]any{}
+			}
+			f.Vars[n] = c.Vars[n]
+		}
+	}
+	for _, mod := range sortedKeys(c.Modules) {
+		mc := ModuleConfig{}
+		for _, n := range sortedKeys(c.Modules[mod].Vars) {
+			v := c.Modules[mod].Vars[n]
+			if keep(mod, n, v) {
+				if mc.Vars == nil {
+					mc.Vars = map[string]any{}
+				}
+				mc.Vars[n] = v
+			}
+		}
+		f.Modules[mod] = mc
+	}
+	return f
+}
+
+// Marshal writes the install file as YAML, as LoadInstallFile reads it. A
+// module with no answers is written as `name:`.
+func (f *InstallFile) Marshal() ([]byte, error) {
+	type module struct {
+		Vars map[string]any `yaml:"vars,omitempty"`
+	}
+	out := struct {
+		Vars    map[string]any `yaml:"vars,omitempty"`
+		Modules map[string]any `yaml:"modules"`
+	}{Vars: f.Vars, Modules: map[string]any{}}
+	for name, mc := range f.Modules {
+		if len(mc.Vars) == 0 {
+			out.Modules[name] = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null"}
+			continue
+		}
+		out.Modules[name] = module{Vars: mc.Vars}
+	}
+	var b bytes.Buffer
+	enc := yaml.NewEncoder(&b)
+	enc.SetIndent(2)
+	if err := enc.Encode(out); err != nil {
+		return nil, err
+	}
+	if err := enc.Close(); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
