@@ -338,7 +338,10 @@ func TextWithSecrets(name, text string, data Data) (out []byte, usedSecret bool,
 // root is an error, as a registry file that links out of the registry is.
 func IncludePath(root, path string) (string, error) {
 	clean := filepath.Clean(filepath.FromSlash(path))
-	if path == "" || filepath.IsAbs(clean) || filepath.VolumeName(clean) != "" ||
+	// A rooted path ("/etc/x", "\x") or one with a drive ("C:/x") is never
+	// registry-relative, on any OS: the registry has to work on all of them.
+	if path == "" || strings.HasPrefix(path, "/") || strings.HasPrefix(path, `\`) || hasDrive(path) ||
+		filepath.IsAbs(clean) || filepath.VolumeName(clean) != "" ||
 		clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("include %q: the path must be inside the registry, with / between folders", path)
 	}
@@ -356,6 +359,12 @@ func IncludePath(root, path string) (string, error) {
 		return "", fmt.Errorf("include %q links outside the registry, to %s", path, real)
 	}
 	return full, nil
+}
+
+// hasDrive reports whether path starts with a Windows drive, such as "C:".
+func hasDrive(path string) bool {
+	return len(path) >= 2 && path[1] == ':' &&
+		('a' <= path[0] && path[0] <= 'z' || 'A' <= path[0] && path[0] <= 'Z')
 }
 
 func execute(name, text string, data Data, fm template.FuncMap) ([]byte, error) {
