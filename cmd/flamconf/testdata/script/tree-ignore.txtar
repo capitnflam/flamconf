@@ -1,0 +1,49 @@
+# A folder tree leaves out what the OS and editors leave next to real files,
+# and what the entry's ignore patterns name.
+
+[!symlinks] skip 'needs symlinks'
+
+exec flamconf --registry registry install app
+islink home/.config/app/init.conf registry/app/app.d/init.conf
+islink home/.config/app/sub/b.conf registry/app/app.d/sub/b.conf
+! exists home/.config/app/.DS_Store
+! exists home/.config/app/.init.conf.swp
+! exists home/.config/app/init.conf~
+! exists home/.config/app/README.md
+! exists home/.config/app/cache
+
+# Ignoring a file that was installed removes it, like a dropped file.
+cp want/module.yaml registry/app/module.yaml
+exec flamconf --registry registry install
+stdout 'removed   .*b.conf'
+! exists home/.config/app/sub/b.conf
+islink home/.config/app/init.conf
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: app.d/
+    dest: ~/.config/app
+    ignore: [README.md, cache]
+-- registry/app/app.d/init.conf --
+init
+-- registry/app/app.d/sub/b.conf --
+b
+-- registry/app/app.d/.DS_Store --
+junk
+-- registry/app/app.d/.init.conf.swp --
+swap
+-- registry/app/app.d/init.conf~ --
+backup
+-- registry/app/app.d/README.md --
+notes
+-- registry/app/app.d/cache/x --
+x
+-- want/module.yaml --
+name: app
+files:
+  - src: app.d/
+    dest: ~/.config/app
+    ignore: [README.md, cache, sub/b.conf]

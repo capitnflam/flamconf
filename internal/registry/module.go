@@ -122,6 +122,9 @@ type File struct {
 	Install string `yaml:"install"`
 	// When limits the entry to some platforms or CPU architectures.
 	When When `yaml:"when"`
+	// Ignore leaves files and folders out of a folder tree, on top of
+	// DefaultIgnore.
+	Ignore []string `yaml:"ignore"`
 }
 
 // When limits a file entry to the machines it matches. Each rule lists the
@@ -326,18 +329,8 @@ func (m *Module) SourceFiles(goos, goarch string) ([]string, error) {
 			add(src)
 			continue
 		}
-		err = filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
-			}
-			// Install follows links inside the registry, and skips
-			// anything that isn't a regular file.
-			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
-				if err := m.CheckInside(path); err != nil {
-					return err
-				}
-				add(path)
-			}
+		err = m.WalkTree(f, src, func(path, _ string, _ fs.FileInfo) error {
+			add(path)
 			return nil
 		})
 		if err != nil {
@@ -424,10 +417,11 @@ func (m *Module) validateFile(where string, f File) []string {
 	}
 	// A folder source is allowed in either mode: in "once" mode each file of the
 	// tree is created only if missing.
-	if _, err := os.Stat(m.SourcePath(f)); err != nil {
+	info, err := os.Stat(m.SourcePath(f))
+	if err != nil {
 		return append(p, fmt.Sprintf("%s: src %q not found in module folder", where, f.Src))
 	}
-	return p
+	return append(p, validateIgnore(where, f, info.IsDir())...)
 }
 
 // PerOS is a value that is either the same on every platform (a YAML string)

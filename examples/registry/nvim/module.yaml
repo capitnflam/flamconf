@@ -6,6 +6,7 @@ files:
       linux: ~/.config/nvim
       darwin: ~/.config/nvim
       windows: '{{ env "LOCALAPPDATA" }}/nvim'
+    ignore: [README.md]           # notes for the registry, not for Neovim
 tools: [nvim]
 commands:
   - description: Install Neovim
