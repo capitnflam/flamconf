@@ -123,7 +123,15 @@ func (w *watcher) sync() {
 
 func (w *watcher) install() error {
 	// Read everything again each time: the registry is what changed, and
-	// another flamconf command may have changed the config or state.
+	// another flamconf command may have changed the config or state. Hold
+	// the lock for the round only, so other commands can run in between.
+	unlock, err := config.Lock(func() {
+		fmt.Fprintln(w.errOut, "Waiting for another flamconf command to finish...")
+	})
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	reg, err := registry.LoadLayers(w.roots)
 	if err != nil {
 		return err

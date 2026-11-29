@@ -56,5 +56,5 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - run: >-
           scripts/sandbox.sh sh -c 'flamconf install zsh git
-          --set git.name=CI --set git.email=ci@example.com --set zsh.editor=nvim
+          --set git.name=CI --set git.email=ci@example.com --set editor=nvim
           && flamconf status && flamconf doctor'
