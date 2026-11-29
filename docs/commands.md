@@ -678,7 +678,8 @@ is installed, and it doesn't need a machine config. It reports:
 - everything that makes the registry invalid, as every command would (when
   the registry is invalid, that is all it reports, as the rest can't be
   checked yet);
-- templates, and `dest` values, that don't parse;
+- templates, `dest` values and template [defaults](registry.md#variables)
+  that don't parse;
 - templates and `dest` values that use a variable the module doesn't declare
   (`{{ .Vars.edtor }}`), or a field templates don't have (`{{ .Hostnme }}`);
 - [variables](registry.md#variables) that no template or `dest` uses

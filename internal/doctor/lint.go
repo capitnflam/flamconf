@@ -113,6 +113,12 @@ func lintModule(root string, m *registry.Module) []Finding {
 		}
 	}
 
+	for _, n := range sortedVarNames(m.Variables) {
+		for _, d := range defaultTemplates(m.Variables[n]) {
+			l.inspect(manifest, "variables."+n+".default", d, true)
+		}
+	}
+
 	if !l.partial {
 		names := make([]string, 0, len(m.Variables))
 		for n := range m.Variables {
@@ -273,4 +279,32 @@ func lintShared(reg *registry.Registry) Group {
 		}
 	}
 	return g
+}
+
+func sortedVarNames(vars map[string]registry.Variable) []string {
+	names := make([]string, 0, len(vars))
+	for n := range vars {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// defaultTemplates returns a variable's defaults that are templates, one per
+// platform for a default set by platform.
+func defaultTemplates(v registry.Variable) []string {
+	values := []any{v.Default}
+	if m, ok := v.Default.(map[string]any); ok {
+		values = nil
+		for _, p := range registry.Platforms {
+			values = append(values, m[p])
+		}
+	}
+	var out []string
+	for _, d := range values {
+		if registry.IsTemplateDefault(d) {
+			out = append(out, d.(string))
+		}
+	}
+	return out
 }

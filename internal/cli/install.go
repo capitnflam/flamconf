@@ -166,14 +166,14 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 
 	ask := prompter(cmd.InOrStdin(), out)
 	lookup := secretLookup(cfg, cmd.InOrStdin(), errOut)
-	shared := &install.Shared{Saved: cfg.Vars, Set: sharedSets, Ask: ask}
+	shared := &install.Shared{Facts: facts, Saved: cfg.Vars, Set: sharedSets, Ask: ask}
 	if inFile != nil {
 		shared.Given = inFile.Vars
 	}
 	var inputs []install.Module
 	newCfg := map[string]config.ModuleConfig{}
 	for _, m := range mods {
-		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, given[m.Name], overrides[m.Name], ask)
+		vars, err := install.ResolveVars(m, facts, cfg.Modules[m.Name].Vars, given[m.Name], overrides[m.Name], ask)
 		if err != nil {
 			return err
 		}
@@ -342,13 +342,26 @@ func parseSets(sets []string, mods []*registry.Module) (map[string]map[string]st
 // prompter asks for variables on in, one line each.
 func prompter(in io.Reader, out io.Writer) install.Asker {
 	r := bufio.NewReader(in)
-	return func(module, name string, v registry.Variable) (string, bool, error) {
-		label := fmt.Sprintf("%s (%s.%s)", v.Prompt, module, name)
-		if module == "" {
-			label = fmt.Sprintf("%s (%s)", v.Prompt, name)
+	return func(q install.Question) (string, bool, error) {
+		if q.Problem != nil {
+			fmt.Fprintf(out, "  %v; try again.\n", q.Problem)
 		}
-		if v.Default != nil {
-			label += fmt.Sprintf(" [%v]", v.Default)
+		label := fmt.Sprintf("%s (%s.%s)", q.Var.Prompt, q.Module, q.Name)
+		if q.Module == "" {
+			label = fmt.Sprintf("%s (%s)", q.Var.Prompt, q.Name)
+		}
+		switch {
+		case len(q.Var.Choices) > 0:
+			label += " {" + q.Var.ChoiceList() + "}"
+		case q.Var.EffectiveType() == registry.VarBool:
+			label += " {yes, no}"
+		}
+		if q.Default != nil {
+			d := fmt.Sprint(q.Default)
+			if b, ok := q.Default.(bool); ok {
+				d = map[bool]string{true: "yes", false: "no"}[b]
+			}
+			label += fmt.Sprintf(" [%s]", d)
 		}
 		fmt.Fprint(out, label+": ")
 		line, err := r.ReadString('\n')
