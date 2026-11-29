@@ -13,6 +13,7 @@ import (
 
 	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/registry"
+	"github.com/capitnflam/flamconf/internal/render"
 )
 
 func newShowCmd(opts *rootOptions) *cobra.Command {
@@ -43,7 +44,8 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 			} else if err != nil {
 				return err
 			}
-			printModule(cmd.OutOrStdout(), m, cfg, len(reg.Layers) > 1, goos, goarch)
+			facts, _ := render.MachineFacts(goos) // only the distro is needed
+			printModule(cmd.OutOrStdout(), m, cfg, len(reg.Layers) > 1, goos, goarch, distros(facts))
 			return nil
 		},
 	}
@@ -54,7 +56,7 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 }
 
 // printModule describes m, with this machine's saved answers from cfg.
-func printModule(w io.Writer, m *registry.Module, cfg *config.Config, layered bool, goos, goarch string) {
+func printModule(w io.Writer, m *registry.Module, cfg *config.Config, layered bool, goos, goarch string, distros []string) {
 	fmt.Fprintf(w, "%s", m.Name)
 	if m.Description != "" {
 		fmt.Fprintf(w, ": %s", m.Description)
@@ -139,7 +141,7 @@ func printModule(w io.Writer, m *registry.Module, cfg *config.Config, layered bo
 		fmt.Fprintln(w, "  (none)")
 	}
 
-	if cmds := suggestedCommands(m, goos); len(cmds) > 0 {
+	if cmds := suggestedCommands(m, goos, distros); len(cmds) > 0 {
 		fmt.Fprintln(w, "\nSuggested commands (flamconf does not run these):")
 		for _, c := range cmds {
 			fmt.Fprintln(w, c)
@@ -147,12 +149,21 @@ func printModule(w io.Writer, m *registry.Module, cfg *config.Config, layered bo
 	}
 }
 
-// suggestedCommands returns a module's commands for goos, formatted as
-// indented lines ready to print.
-func suggestedCommands(m *registry.Module, goos string) []string {
+// distros returns the machine's Linux distribution and those it is like,
+// in the order suggested commands try them.
+func distros(f render.Facts) []string {
+	if f.Distro == "" {
+		return f.DistroLike
+	}
+	return append([]string{f.Distro}, f.DistroLike...)
+}
+
+// suggestedCommands returns a module's commands for goos (and, on Linux,
+// the distros), formatted as indented lines ready to print.
+func suggestedCommands(m *registry.Module, goos string, distros []string) []string {
 	var cmds []string
 	for _, c := range m.Commands {
-		run, ok := c.Run.For(goos)
+		run, ok := c.RunFor(goos, distros)
 		if !ok {
 			continue
 		}

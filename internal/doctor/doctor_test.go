@@ -75,17 +75,17 @@ commands:
 		return "", errors.New("not found")
 	}
 
-	if got := Tools(&m, "darwin", look); len(got) != 0 {
+	if got := Tools(&m, "darwin", nil, look); len(got) != 0 {
 		t.Errorf("darwin: got %+v, want nothing missing", got)
 	}
-	got := Tools(&m, "linux", look)
+	got := Tools(&m, "linux", nil, look)
 	if len(got) != 1 || got[0].Severity != Problem || !strings.Contains(got[0].Message, "`fdfind` is not on PATH") ||
 		len(got[0].Commands) != 1 || got[0].Commands[0] != "sudo apt install fd-find" {
 		t.Errorf("linux: got %+v", got)
 	}
 	// windows has no fd entry and no command: only git is checked.
 	onPath["git"] = false
-	got = Tools(&m, "windows", look)
+	got = Tools(&m, "windows", nil, look)
 	if len(got) != 1 || !strings.Contains(got[0].Message, "`git`") || got[0].Fix != "install it" || got[0].Commands != nil {
 		t.Errorf("windows: got %+v", got)
 	}
@@ -95,5 +95,19 @@ func TestCount(t *testing.T) {
 	p, w := Count([]Finding{{Severity: Problem}, {Severity: Warning}, {Severity: Problem}})
 	if p != 2 || w != 1 {
 		t.Errorf("Count = %d, %d, want 2, 1", p, w)
+	}
+}
+
+func TestToolsSuggestsTheDistrosCommand(t *testing.T) {
+	m := registry.Module{
+		Tools: []registry.PerOS{{All: "nvim"}},
+		Commands: []registry.Command{{Run: registry.PerOS{ByOS: map[string]string{
+			"linux": "sudo apt install neovim", "linux/arch": "sudo pacman -S neovim",
+		}}}},
+	}
+	none := func(string) (string, error) { return "", errors.New("not found") }
+	got := Tools(&m, "linux", []string{"arch"}, none)
+	if len(got) != 1 || len(got[0].Commands) != 1 || got[0].Commands[0] != "sudo pacman -S neovim" {
+		t.Errorf("got %+v", got)
 	}
 }
