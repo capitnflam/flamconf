@@ -31,6 +31,9 @@ Besides testscript's own commands (`exec`, `stdout`, `cmp`, `exists`, ...):
   matches `regexp`, to check what a command started in the background with
   `&` does, such as `flamconf watch`. Stop it with `kill`, then `wait` for
   its output.
+- `fakeedit`: an editor for `EDITOR=fakeedit`, which appends
+  `$FAKEEDIT_TEXT` and a newline to each file it opens, and exits with
+  status 1 when `$FAKEEDIT_FAIL` is set.
 - `[symlinks]`: true where symlinks can be created (on Windows, only with
   Developer Mode or an elevated shell). Scenarios that check links start with
   `[!symlinks] skip`. With `FLAMCONF_E2E_REQUIRE_SYMLINKS=1` set, as in CI,

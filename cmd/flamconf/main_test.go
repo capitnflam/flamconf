@@ -34,7 +34,30 @@ func TestMain(m *testing.M) {
 			}
 			main()
 		},
+		"fakeedit": fakeEdit,
 	})
+}
+
+// fakeEdit is an editor for scripts, set as EDITOR=fakeedit: it appends
+// $FAKEEDIT_TEXT and a newline to each file it is given, and exits with
+// status 1 if $FAKEEDIT_FAIL is set.
+func fakeEdit() {
+	for _, path := range os.Args[1:] {
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+		if err == nil {
+			_, err = f.WriteString(os.Getenv("FAKEEDIT_TEXT") + "\n")
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+	}
+	if os.Getenv("FAKEEDIT_FAIL") != "" {
+		os.Exit(1)
+	}
 }
 
 // TestScripts runs the end-to-end scenarios in testdata/script: each runs the
