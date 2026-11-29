@@ -26,6 +26,7 @@ func newInstallCmd(opts *rootOptions) *cobra.Command {
 		backup   bool
 		dryRun   bool
 		reask    []string
+		prune    bool
 	)
 	cmd := &cobra.Command{
 		Use:   "install [module...]",
@@ -58,7 +59,7 @@ folder first, and ` + "`flamconf restore`" + ` puts them back.`,
   flamconf install --dry-run`,
 		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runInstall(cmd, opts, args, sets, reask, file, profiles, backup, dryRun)
+			return runInstall(cmd, opts, args, sets, reask, file, profiles, backup, prune, dryRun)
 		},
 	}
 	cmd.Flags().StringArrayVar(&sets, "set", nil, "set a variable, as module.variable=value (repeatable)")
@@ -66,13 +67,14 @@ folder first, and ` + "`flamconf restore`" + ` puts them back.`,
 	cmd.Flags().StringVarP(&file, "file", "f", "", "install the modules listed in this file, with its variable answers")
 	cmd.Flags().StringSliceVarP(&profiles, "profile", "p", nil, "use these profiles of the --file, in order, comma-separated or repeated (default: those matching this hostname)")
 	cmd.Flags().BoolVar(&backup, "backup", false, backupUsage)
+	cmd.Flags().BoolVar(&prune, "prune", false, "with --file: uninstall the installed modules the file (with its profiles) no longer lists")
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "show what would change without changing anything")
 	_ = cmd.MarkFlagFilename("file", "yaml", "yml")
 	_ = cmd.RegisterFlagCompletionFunc("profile", completeProfiles)
 	return cmd
 }
 
-func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []string, file string, profiles []string, backup, dryRun bool) error {
+func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []string, file string, profiles []string, backup, prune, dryRun bool) error {
 	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	unlock, err := lockConfig(cmd)
 	if err != nil {
@@ -114,6 +116,8 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
 		}
 	} else if len(profiles) > 0 {
 		return errors.New("--profile picks a profile of an install file; pass the file with --file")
+	} else if prune {
+		return errors.New("--prune uninstalls the modules an install file no longer lists; pass the file with --file")
 	}
 
 	names := args
@@ -171,6 +175,10 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
 	if err != nil {
 		return err
 	}
+	var pruned []string
+	if prune {
+		pruned = toPrune(cfg, st, mods)
+	}
 
 	ask := prompter(cmd.InOrStdin(), out)
 	lookup := secretLookup(cfg, cmd.InOrStdin(), errOut)
@@ -219,6 +227,10 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
 		fmt.Fprintln(out, "Dry run: nothing is changed.")
 		printPlan(out, plan, facts.Home, false)
 		warnFallback(errOut, plan, linkErr, false)
+		if len(pruned) > 0 {
+			fmt.Fprintf(out, "\n%s no longer lists these modules, so --prune would uninstall them:\n", file)
+			return runUninstall(cmd, opts, pruned, true)
+		}
 		return nil
 	}
 
@@ -263,7 +275,32 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
 			fmt.Fprintln(out, l)
 		}
 	}
+	if len(pruned) > 0 {
+		fmt.Fprintf(out, "\n%s no longer lists these modules, so they are uninstalled:\n", file)
+		return runUninstall(cmd, opts, pruned, false)
+	}
 	return nil
+}
+
+// toPrune returns the installed modules that aren't among mods (the
+// modules an install file lists, with what they require), for --prune.
+func toPrune(cfg *config.Config, st *config.State, mods []*registry.Module) []string {
+	keep := map[string]bool{}
+	for _, m := range mods {
+		keep[m.Name] = true
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, names := range [][]string{sortedKeys(cfg.Modules), sortedKeys(st.Modules)} {
+		for _, n := range names {
+			if !keep[n] && !seen[n] {
+				seen[n] = true
+				out = append(out, n)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // backupUsage describes the --backup flag of install and update.

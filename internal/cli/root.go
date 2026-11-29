@@ -55,6 +55,7 @@ func NewRootCmd(version string) *cobra.Command {
 		newAdoptCmd(opts),
 		newSaveCmd(opts),
 		newWatchCmd(opts),
+		newExportCmd(opts),
 	)
 	return cmd
 }
