@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -26,6 +27,10 @@ what you would lose or bring back into the registry. Nothing is changed.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 			reports, home, err := checkModules(cmd, opts, args)
+			if errors.Is(err, errNothingInstalled) {
+				fmt.Fprintln(cmd.OutOrStdout(), nothingInstalledNote)
+				return nil
+			}
 			if err != nil {
 				return err
 			}
