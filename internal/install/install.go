@@ -479,6 +479,14 @@ func apply(a Action) error {
 			return err
 		}
 	case Update, Adopt:
+		// A copy replacing a plain file is written in place: on Windows a
+		// file another program has open (an app reading its config) can't
+		// be removed, but can be written. Anything else, such as a link,
+		// is removed first, so the write doesn't go through it.
+		if fi, err := os.Lstat(a.Dest); err == nil && fi.Mode().IsRegular() &&
+			(a.Install != registry.InstallLink || a.Once) {
+			break
+		}
 		if err := os.Remove(a.Dest); err != nil {
 			return err
 		}
