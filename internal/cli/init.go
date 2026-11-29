@@ -42,6 +42,11 @@ empty), then uses it.`,
   flamconf init --new ~/dotfiles`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			unlock, lerr := lockConfig(cmd)
+			if lerr != nil {
+				return lerr
+			}
+			defer unlock()
 			source := args[0]
 			ref := config.RegistryRef{Source: source, Branch: branch}
 			cfg, err := config.Load()

@@ -76,6 +76,11 @@ folder first, and ` + "`flamconf restore`" + ` puts them back.`,
 
 func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []string, file string, profiles []string, backup, prune, dryRun bool) error {
 	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
+	unlock, err := lockConfig(cmd)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	reg, err := opts.loadRegistry()
 	if err != nil {
 		return err
