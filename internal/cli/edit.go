@@ -119,5 +119,5 @@ func runEdit(cmd *cobra.Command, opts *rootOptions, name string, noInstall bool)
 		return nil
 	}
 	fmt.Fprintf(out, "\nInstalling %s again:\n", name)
-	return runInstall(cmd, opts, []string{name}, nil, nil, "", nil, false, false)
+	return runInstall(cmd, opts, []string{name}, nil, nil, "", nil, false, false, false)
 }

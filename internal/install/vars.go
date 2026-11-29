@@ -212,3 +212,9 @@ func CheckVars(m *registry.Module, vars map[string]any, source string) error {
 	}
 	return nil
 }
+
+// DefaultValue returns a variable's default on the machine facts describe
+// (module is "" for a shared variable), and whether it has one.
+func DefaultValue(module, name string, v registry.Variable, facts render.Facts) (any, bool, error) {
+	return resolver{module: module, name: name, v: v, facts: facts}.defaultValue()
+}
