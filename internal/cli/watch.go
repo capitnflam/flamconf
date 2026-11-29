@@ -78,6 +78,7 @@ func runWatch(cmd *cobra.Command, opts *rootOptions, debounce time.Duration) err
 		out:    cmd.OutOrStdout(),
 		errOut: cmd.ErrOrStderr(),
 		left:   map[string]string{},
+		gone:   map[string]bool{},
 	}
 	return watch.Run(ctx, roots, watch.Options{
 		Debounce: debounce,
@@ -105,6 +106,9 @@ type watcher struct {
 	// left holds the files left alone so far, with why, so each is
 	// reported once rather than on every change.
 	left map[string]string
+	// gone holds the installed modules the registry no longer has that
+	// were reported, so each is reported once.
+	gone map[string]bool
 }
 
 // sync installs the installed modules again, leaving alone the files a
@@ -137,6 +141,18 @@ func (w *watcher) install() error {
 	sort.Strings(names)
 	if len(names) == 0 {
 		fmt.Fprintln(w.out, "No modules are installed any more, so there is nothing to keep up to date.")
+		return nil
+	}
+	names, gone := splitGone(reg, names)
+	var fresh []string
+	for _, n := range gone {
+		if !w.gone[n] {
+			w.gone[n] = true
+			fresh = append(fresh, n)
+		}
+	}
+	warnGone(w.errOut, fresh)
+	if len(names) == 0 {
 		return nil
 	}
 	mods, err := reg.InstallOrder(names)
