@@ -124,7 +124,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	if err != nil {
 		return err
 	}
-	overrides, err := parseSets(sets, mods)
+	overrides, sharedSets, err := parseSets(sets, mods)
 	if err != nil {
 		return err
 	}
@@ -136,6 +136,11 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 				return err
 			}
 			given[m.Name] = vars
+		}
+		for _, n := range sortedKeys(inFile.Vars) {
+			if _, ok := reg.Variables[n]; !ok {
+				return fmt.Errorf("%s: vars: the registry has no shared variable %q", file, n)
+			}
 		}
 	}
 
@@ -150,6 +155,10 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 
 	ask := prompter(cmd.InOrStdin(), out)
 	lookup := secretLookup(cfg, cmd.InOrStdin(), errOut)
+	shared := &install.Shared{Saved: cfg.Vars, Set: sharedSets, Ask: ask}
+	if inFile != nil {
+		shared.Given = inFile.Vars
+	}
 	var inputs []install.Module
 	newCfg := map[string]config.ModuleConfig{}
 	for _, m := range mods {
@@ -157,10 +166,14 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 		if err != nil {
 			return err
 		}
+		used, err := shared.For(m)
+		if err != nil {
+			return err
+		}
 		newCfg[m.Name] = config.ModuleConfig{Vars: vars}
 		inputs = append(inputs, install.Module{
 			Module: m,
-			Data:   render.Data{Facts: facts, Module: m.Name, Vars: vars, Secrets: lookup},
+			Data:   render.Data{Facts: facts, Module: m.Name, Vars: install.WithShared(vars, used), Secrets: lookup},
 		})
 	}
 
@@ -202,6 +215,12 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	}
 	for n, mc := range newCfg {
 		cfg.Modules[n] = mc
+	}
+	for n, v := range shared.Resolved {
+		if cfg.Vars == nil {
+			cfg.Vars = map[string]any{}
+		}
+		cfg.Vars[n] = v
 	}
 	if err := config.Save(cfg); err != nil {
 		return err
@@ -267,31 +286,46 @@ func completeProfiles(cmd *cobra.Command, _ []string, toComplete string) ([]stri
 
 // parseSets reads --set module.variable=value flags. Each must name a
 // variable of a module being installed.
-func parseSets(sets []string, mods []*registry.Module) (map[string]map[string]string, error) {
+func parseSets(sets []string, mods []*registry.Module) (map[string]map[string]string, map[string]string, error) {
 	known := map[string]*registry.Module{}
+	used := map[string]bool{}
 	for _, m := range mods {
 		known[m.Name] = m
+		for _, u := range m.Uses {
+			used[u] = true
+		}
 	}
 	out := map[string]map[string]string{}
+	shared := map[string]string{}
 	for _, s := range sets {
 		key, value, ok := strings.Cut(s, "=")
 		mod, name, dotted := strings.Cut(key, ".")
+		if ok && !dotted && key != "" {
+			if !used[key] {
+				return nil, nil, fmt.Errorf("--set %q: no module being installed uses a shared variable %q (a module's own variable is set as module.variable=value)", s, key)
+			}
+			shared[key] = value
+			continue
+		}
 		if !ok || !dotted || mod == "" || name == "" {
-			return nil, fmt.Errorf("--set %q: expected module.variable=value", s)
+			return nil, nil, fmt.Errorf("--set %q: expected module.variable=value, or variable=value for a shared variable", s)
 		}
 		m, ok := known[mod]
 		if !ok {
-			return nil, fmt.Errorf("--set %q: module %s is not being installed", s, mod)
+			return nil, nil, fmt.Errorf("--set %q: module %s is not being installed", s, mod)
 		}
 		if _, ok := m.Variables[name]; !ok {
-			return nil, fmt.Errorf("--set %q: module %s has no variable %q", s, mod, name)
+			if _, isShared := m.Shared[name]; isShared {
+				return nil, nil, fmt.Errorf("--set %q: %s is a shared variable; pass --set %s=%s", s, name, name, value)
+			}
+			return nil, nil, fmt.Errorf("--set %q: module %s has no variable %q", s, mod, name)
 		}
 		if out[mod] == nil {
 			out[mod] = map[string]string{}
 		}
 		out[mod][name] = value
 	}
-	return out, nil
+	return out, shared, nil
 }
 
 // prompter asks for variables on in, one line each.
@@ -299,6 +333,9 @@ func prompter(in io.Reader, out io.Writer) install.Asker {
 	r := bufio.NewReader(in)
 	return func(module, name string, v registry.Variable) (string, bool, error) {
 		label := fmt.Sprintf("%s (%s.%s)", v.Prompt, module, name)
+		if module == "" {
+			label = fmt.Sprintf("%s (%s)", v.Prompt, name)
+		}
 		if v.Default != nil {
 			label += fmt.Sprintf(" [%v]", v.Default)
 		}

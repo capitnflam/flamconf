@@ -152,15 +152,20 @@ func (w *watcher) install() error {
 	lookup := secretLookup(cfg, w.in, w.errOut)
 	var inputs []install.Module
 	newCfg := map[string]config.ModuleConfig{}
+	shared := &install.Shared{Saved: cfg.Vars}
 	for _, m := range mods {
 		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, nil, nil, nil)
+		if err != nil {
+			return fmt.Errorf("%w to `flamconf install`", err)
+		}
+		used, err := shared.For(m)
 		if err != nil {
 			return fmt.Errorf("%w to `flamconf install`", err)
 		}
 		newCfg[m.Name] = config.ModuleConfig{Vars: vars}
 		inputs = append(inputs, install.Module{
 			Module: m,
-			Data:   render.Data{Facts: facts, Module: m.Name, Vars: vars, Secrets: lookup},
+			Data:   render.Data{Facts: facts, Module: m.Name, Vars: install.WithShared(vars, used), Secrets: lookup},
 		})
 	}
 
@@ -191,6 +196,12 @@ func (w *watcher) install() error {
 	}
 	for n, mc := range newCfg {
 		cfg.Modules[n] = mc
+	}
+	for n, v := range shared.Resolved {
+		if cfg.Vars == nil {
+			cfg.Vars = map[string]any{}
+		}
+		cfg.Vars[n] = v
 	}
 	if err := config.Save(cfg); err != nil {
 		return err

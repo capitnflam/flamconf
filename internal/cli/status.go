@@ -117,7 +117,11 @@ func checkModule(reg *registry.Registry, name string, cfg *config.Config, st *co
 	if err != nil {
 		return m, nil, fmt.Errorf("%w (or run `flamconf install %s` to answer it)", err, name)
 	}
-	in := install.Module{Module: m, Data: render.Data{Facts: facts, Module: name, Vars: vars, Secrets: lookup}}
+	shared, err := (&install.Shared{Saved: cfg.Vars}).For(m)
+	if err != nil {
+		return m, nil, fmt.Errorf("%w (or run `flamconf install %s` to answer it)", err, name)
+	}
+	in := install.Module{Module: m, Data: render.Data{Facts: facts, Module: name, Vars: install.WithShared(vars, shared), Secrets: lookup}}
 	files, err := install.Status([]install.Module{in}, st, iopts)
 	return m, files, err
 }

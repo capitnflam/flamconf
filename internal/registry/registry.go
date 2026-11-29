@@ -25,10 +25,14 @@ const (
 // Registry is a loaded registry.
 type Registry struct {
 	// Root is the absolute path of the registry folder.
-	Root        string             `yaml:"-"`
-	Name        string             `yaml:"name"`
-	Description string             `yaml:"description"`
-	Modules     map[string]*Module `yaml:"-"`
+	Root        string `yaml:"-"`
+	Name        string `yaml:"name"`
+	Description string `yaml:"description"`
+	// Variables are shared by the modules that list them in uses: asked
+	// once per machine, whichever modules need them. With layers, a
+	// higher layer's declaration replaces a lower one's.
+	Variables map[string]Variable `yaml:"variables"`
+	Modules   map[string]*Module  `yaml:"-"`
 	// Layers holds each registry of a layered load, bottom first, as
 	// loaded on its own. It is empty when a single registry is loaded.
 	Layers []*Registry `yaml:"-"`
@@ -72,7 +76,7 @@ func LoadLayers(roots []string) (*Registry, error) {
 	if len(roots) == 0 {
 		return nil, errors.New("no registry to load")
 	}
-	merged := &Registry{Modules: map[string]*Module{}}
+	merged := &Registry{Modules: map[string]*Module{}, Variables: map[string]Variable{}}
 	names := map[string]string{} // layer name -> root
 	// A single registry's problems are all reported together, with those of
 	// its requirements; with layers, the first invalid layer is reported.
@@ -98,6 +102,9 @@ func LoadLayers(roots []string) (*Registry, error) {
 		}
 		names[layer.Name] = layer.Root
 		merged.Layers = append(merged.Layers, layer)
+		for name, v := range layer.Variables {
+			merged.Variables[name] = v
+		}
 		for name, m := range layer.Modules {
 			if below, ok := merged.Modules[name]; ok {
 				m.Overrides = append(append([]string{}, below.Overrides...), below.Layer)
@@ -126,6 +133,18 @@ func LoadLayers(roots []string) (*Registry, error) {
 		for _, dep := range m.Requires {
 			if _, ok := merged.Modules[dep]; !ok {
 				problems = append(problems, fmt.Sprintf("%s: requires unknown module %q", where(m), dep))
+			}
+		}
+		m.Shared = map[string]Variable{}
+		for i, u := range m.Uses {
+			v, ok := merged.Variables[u]
+			switch {
+			case !ok:
+				problems = append(problems, fmt.Sprintf("%s: uses[%d]: no shared variable %q in %s", where(m), i, u, ManifestFile))
+			case hasKey(m.Variables, u):
+				problems = append(problems, fmt.Sprintf("%s: variable %q is both the module's own and a shared one it uses; rename one", where(m), u))
+			default:
+				m.Shared[u] = v
 			}
 		}
 	}
@@ -184,6 +203,11 @@ func loadLayer(root string) (*Registry, []string, error) {
 	var problems []string
 	if strings.TrimSpace(reg.Name) == "" {
 		problems = append(problems, fmt.Sprintf("%s: name is required", ManifestFile))
+	}
+	for name, v := range reg.Variables {
+		if v.Prompt == "" {
+			problems = append(problems, fmt.Sprintf("%s: variables.%s: prompt is required", ManifestFile, name))
+		}
 	}
 
 	entries, err := os.ReadDir(abs)
@@ -344,4 +368,9 @@ func (r *Registry) InstallOrder(names []string) ([]*Module, error) {
 		}
 	}
 	return order, nil
+}
+
+func hasKey[V any](m map[string]V, k string) bool {
+	_, ok := m[k]
+	return ok
 }

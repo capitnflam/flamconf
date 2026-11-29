@@ -190,3 +190,27 @@ func TestLintModule(t *testing.T) {
 		})
 	}
 }
+
+func TestLintSharedVariables(t *testing.T) {
+	root := writeFiles(t, map[string]string{
+		"registry.yaml": "name: r\nvariables:\n  email: {prompt: Email}\n  editor: {prompt: Editor}\n  spare: {prompt: Spare}\n",
+		"a/module.yaml": "name: a\nuses: [email, editor]\nfiles:\n  - src: f.tmpl\n    dest: ~/f\n",
+		"a/f.tmpl":      "{{ .Vars.email }}\n",
+	})
+	groups, err := Lint(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(lines(groups), "\n")
+	for _, want := range []string{
+		"registry warning registry.yaml: variables.spare: no module uses it",
+		"a warning a/module.yaml: uses[1]: no template or dest uses the shared variable editor",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, ".Vars.email, which the module doesn't declare") {
+		t.Errorf("a shared variable the module uses counts as declared:\n%s", got)
+	}
+}
