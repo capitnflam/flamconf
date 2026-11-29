@@ -28,7 +28,8 @@ type Group struct {
 //   - templates and destinations that don't parse (problems)
 //   - template references to variables the module doesn't declare, or to
 //     fields templates don't have (problems)
-//   - variables no template or destination uses (warnings)
+//   - variables no template or destination uses, and shared variables no
+//     module uses (warnings)
 //   - file entries with no dest for a platform the module supports, and
 //     entries whose when.os leaves no platform to install on (warnings)
 //
@@ -50,6 +51,9 @@ func Lint(roots ...string) ([]Group, error) {
 		return nil, err
 	}
 	var out []Group
+	if g := lintShared(reg); len(g.Findings) > 0 {
+		out = append(out, g)
+	}
 	for _, name := range reg.ModuleNames() {
 		m := reg.Modules[name]
 		g := Group{Name: name, Findings: lintModule(m.Root, m)}
@@ -124,6 +128,15 @@ func lintModule(root string, m *registry.Module) []Finding {
 				})
 			}
 		}
+		for i, n := range m.Uses {
+			if !l.used[n] {
+				l.add(Finding{
+					Severity: Warning, Path: manifest,
+					Message: fmt.Sprintf("uses[%d]: no template or dest uses the shared variable %s", i, n),
+					Fix:     fmt.Sprintf("remove it from uses, or use it as {{ .Vars.%s }}", n),
+				})
+			}
+		}
 	}
 	return l.findings
 }
@@ -189,11 +202,13 @@ func (l *linter) inspect(p, where, text string, dest bool) {
 	}
 	for _, v := range refs.Vars {
 		l.used[v] = true
-		if _, ok := l.m.Variables[v]; !ok {
+		_, own := l.m.Variables[v]
+		_, shared := l.m.Shared[v]
+		if !own && !shared {
 			l.add(Finding{
 				Severity: Problem, Path: p,
 				Message: fmt.Sprintf("%suses .Vars.%s, which the module doesn't declare", prefix, v),
-				Fix:     fmt.Sprintf("add %s under variables in module.yaml, or fix the name", v),
+				Fix:     fmt.Sprintf("add %s under variables in module.yaml (or under uses, for a shared variable), or fix the name", v),
 			})
 		}
 	}
@@ -231,4 +246,31 @@ func destValues(d registry.PerOS) []string {
 		}
 	}
 	return out
+}
+
+// lintShared warns about the registry's shared variables that no module
+// lists in uses.
+func lintShared(reg *registry.Registry) Group {
+	g := Group{Name: "registry"}
+	used := map[string]bool{}
+	for _, m := range reg.Modules {
+		for _, u := range m.Uses {
+			used[u] = true
+		}
+	}
+	names := make([]string, 0, len(reg.Variables))
+	for n := range reg.Variables {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if !used[n] {
+			g.Findings = append(g.Findings, Finding{
+				Severity: Warning, Path: registry.ManifestFile,
+				Message: fmt.Sprintf("variables.%s: no module uses it", n),
+				Fix:     "remove it, or list it under uses in the modules that need it",
+			})
+		}
+	}
+	return g
 }

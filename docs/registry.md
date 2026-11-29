@@ -39,7 +39,13 @@ any submodule folder that is still empty.
 ```yaml
 name: my-dotfiles                 # required
 description: My configs           # optional
+variables:                        # optional: shared variables, see below
+  email:
+    prompt: Your email
 ```
+
+`variables` declares [shared variables](#shared-variables): values several
+modules need, such as your email, asked once per machine.
 
 ## `module.yaml`
 
@@ -76,6 +82,7 @@ commands:
 | `requires` | no | Other modules installed before this one, and with it. See [Requiring other modules](#requiring-other-modules). |
 | `tools` | no | Programs the module's files are for. See [Tools](#tools). |
 | `variables` | no | Values asked once per machine and used in templates. See [Variables](#variables). |
+| `uses` | no | Shared variables from `registry.yaml` the module's templates use. See [Shared variables](#shared-variables). |
 | `files` | yes | What to install, at least one entry. See [Files](#files). |
 | `commands` | no | Commands flamconf suggests you run. See [Suggested commands](#suggested-commands). |
 
@@ -141,6 +148,37 @@ then the default.
 Templates read a variable as `{{ .Vars.email }}`. Using a variable the module
 doesn't declare is an error, so a typo stops the install instead of writing an
 empty value.
+
+#### Shared variables
+
+When several modules need the same answer, such as your email for git, jj and
+npm, declare it once in `registry.yaml` and list it under `uses` in each
+module that needs it:
+
+```yaml
+# registry.yaml
+name: my-dotfiles
+variables:
+  email:
+    prompt: Your email
+```
+
+```yaml
+# git/module.yaml
+name: git
+uses: [email]
+```
+
+A shared variable is asked once per machine, the first time a module using
+it is installed, and saved for the machine, not for one module. Templates
+read it as `{{ .Vars.email }}`, like the module's own variables. It is set
+with `--set email=VALUE` (no module name) and answered under a top-level
+`vars:` in an [install file](commands.md#install-files). Uninstalling a
+module keeps the answer, for the other modules using it.
+
+A module can't have a variable of its own with the name of a shared one it
+uses. With [layers](#layering-registries), a higher layer's declaration of a
+shared variable replaces a lower one's, for the modules of every layer.
 
 ### Files
 

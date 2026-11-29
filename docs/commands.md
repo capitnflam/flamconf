@@ -175,7 +175,7 @@ Platforms: linux, darwin
 Requires: git
 Tools: zsh
 
-Variables:
+Shared variables (asked once for every module that uses them):
   editor: Default editor (default: nvim)
 
 Files on linux/amd64:
@@ -188,8 +188,8 @@ Suggested commands (flamconf does not run these):
     sudo apt install zsh
 ```
 
-Shows a module: what it requires, its tools, its variables and their
-defaults, each file with where it goes and how it is installed, and its
+Shows a module: what it requires, its tools, its variables and the
+[shared variables](registry.md#shared-variables) it uses, with their defaults, each file with where it goes and how it is installed, and its
 suggested commands, all for this platform and CPU architecture. A file
 limited by [`when`](registry.md#conditions) is shown with its rules, and only
 where they match.
@@ -229,7 +229,7 @@ removes files, and lists each one:
 
 ```console
 $ flamconf install zsh
-Default editor (zsh.editor) [nvim]:
+Default editor (editor) [nvim]:
 git
   unchanged ~/.gitconfig (copy)
 zsh
@@ -249,7 +249,7 @@ warns (see [Windows and the copy fallback](files.md#windows-and-the-copy-fallbac
 
 | Flag | Meaning |
 | --- | --- |
-| `--set module.variable=value` | Give or change a variable's answer without being asked. Repeat it for several. The module must be one being installed. |
+| `--set module.variable=value` | Give or change a variable's answer without being asked. Repeat it for several. The module must be one being installed. For a [shared variable](registry.md#shared-variables), leave out the module: `--set email=me@example.com`. |
 | `-f`, `--file <file>` | Install the modules listed in this [install file](#install-files), with its answers. Modules named on the command line are installed too. |
 | `-p`, `--profile <name>[,<name>...]` | Use these [profiles](#profiles) of the `--file`, in this order, instead of the ones matching this machine's hostname. Comma-separated, or repeat the flag. |
 | `--backup` | Move files in the way into flamconf's [backups](files.md#backups) instead of stopping. |
@@ -277,6 +277,17 @@ The file can answer all of a module's variables, some, or none: the ones it
 leaves out are asked (or saved answers are used), as for any install. So the
 file can hold what is the same everywhere and leave per-machine values to be
 asked. An answer in the file replaces a saved one, and `--set` beats both.
+
+Answers to [shared variables](registry.md#shared-variables) go under a
+top-level `vars:`, and a profile can have its own `vars:` too:
+
+```yaml
+vars:
+  email: me@example.com        # every module that uses email
+modules:
+  git:
+  jj:
+```
 
 Each answer is a single value, not a list or a map. A module or variable the
 registry doesn't have, an unknown field, or a variable listed with no value
@@ -343,8 +354,8 @@ them answer the same variable differently, flamconf stops and asks you to
 name them with `--profile` in the order you want; profiles that agree, or
 answer different variables, combine without a fuss.
 
-Each profile must list at least one module, and `hosts` is optional, for
-profiles you only pick by name.
+Each profile must list at least one module or shared `vars` answer, and
+`hosts` is optional, for profiles you only pick by name.
 
 ## `adopt`
 

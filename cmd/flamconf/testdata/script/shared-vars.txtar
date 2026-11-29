@@ -1,0 +1,45 @@
+# A shared variable from registry.yaml is asked once, for every module that
+# uses it, and saved for the machine.
+
+stdin answers
+exec flamconf --registry registry install git jj
+stdout -count=1 'Your email \(email\): '
+cmp home/.gitconfig want/gitconfig
+cmp home/.jjconfig want/jjconfig
+grep '^vars:' $CONFIG/config.yaml
+grep 'email: me@example.com' $CONFIG/config.yaml
+
+# --set changes it everywhere.
+exec flamconf --registry registry install --set email=new@example.com
+grep 'new@example.com' home/.gitconfig
+grep 'new@example.com' home/.jjconfig
+
+-- answers --
+me@example.com
+-- registry/registry.yaml --
+name: e2e
+variables:
+  email:
+    prompt: Your email
+-- registry/git/module.yaml --
+name: git
+uses: [email]
+files:
+  - src: gitconfig.tmpl
+    dest: ~/.gitconfig
+    install: copy
+-- registry/git/gitconfig.tmpl --
+email = {{ .Vars.email }}
+-- registry/jj/module.yaml --
+name: jj
+uses: [email]
+files:
+  - src: jjconfig.tmpl
+    dest: ~/.jjconfig
+    install: copy
+-- registry/jj/jjconfig.tmpl --
+user.email = "{{ .Vars.email }}"
+-- want/gitconfig --
+email = me@example.com
+-- want/jjconfig --
+user.email = "me@example.com"

@@ -101,3 +101,69 @@ func TestCheckVars(t *testing.T) {
 		t.Errorf("error = %v, want %q", err, want)
 	}
 }
+
+func TestSharedResolvesOnce(t *testing.T) {
+	email := registry.Variable{Prompt: "Email"}
+	editor := registry.Variable{Prompt: "Editor", Default: "vim"}
+	git := &registry.Module{Name: "git", Uses: []string{"email"}, Shared: map[string]registry.Variable{"email": email}}
+	jj := &registry.Module{Name: "jj", Uses: []string{"email", "editor"}, Shared: map[string]registry.Variable{"email": email, "editor": editor}}
+	asked := 0
+	s := &Shared{Ask: func(module, name string, v registry.Variable) (string, bool, error) {
+		asked++
+		if module != "" {
+			t.Errorf("shared variable asked for module %q", module)
+		}
+		if name == "email" {
+			return "me@example.com", true, nil
+		}
+		return "", false, nil
+	}}
+	for _, m := range []*registry.Module{git, jj} {
+		if _, err := s.For(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if asked != 2 {
+		t.Errorf("asked %d times, want once per variable", asked)
+	}
+	want := map[string]any{"email": "me@example.com", "editor": "vim"}
+	if !reflect.DeepEqual(s.Resolved, want) {
+		t.Errorf("Resolved = %v, want %v", s.Resolved, want)
+	}
+}
+
+func TestSharedOrder(t *testing.T) {
+	v := registry.Variable{Prompt: "Email", Default: "default"}
+	m := &registry.Module{Name: "git", Uses: []string{"email"}, Shared: map[string]registry.Variable{"email": v}}
+	for _, tc := range []struct {
+		name string
+		s    Shared
+		want any
+	}{
+		{"set wins", Shared{Set: map[string]string{"email": "set"}, Given: map[string]any{"email": "given"}, Saved: map[string]any{"email": "saved"}}, "set"},
+		{"then given", Shared{Given: map[string]any{"email": "given"}, Saved: map[string]any{"email": "saved"}}, "given"},
+		{"then saved", Shared{Saved: map[string]any{"email": "saved"}}, "saved"},
+		{"then default", Shared{}, "default"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.s.For(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got["email"] != tc.want {
+				t.Errorf("email = %v, want %v", got["email"], tc.want)
+			}
+		})
+	}
+	m.Shared["email"] = registry.Variable{Prompt: "Email"}
+	if _, err := (&Shared{}).For(m); err == nil || !strings.Contains(err.Error(), "pass --set email=VALUE") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestWithShared(t *testing.T) {
+	got := WithShared(map[string]any{"a": 1}, map[string]any{"b": 2})
+	if !reflect.DeepEqual(got, map[string]any{"a": 1, "b": 2}) {
+		t.Errorf("got %v", got)
+	}
+}

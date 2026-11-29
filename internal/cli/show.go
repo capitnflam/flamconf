@@ -92,6 +92,18 @@ func printModule(w io.Writer, m *registry.Module, layered bool, goos, goarch str
 		}
 	}
 
+	if len(m.Uses) > 0 {
+		fmt.Fprintln(w, "\nShared variables (asked once for every module that uses them):")
+		for _, n := range m.Uses {
+			v := m.Shared[n]
+			line := fmt.Sprintf("  %s: %s", n, v.Prompt)
+			if v.Default != nil {
+				line += fmt.Sprintf(" (default: %v)", v.Default)
+			}
+			fmt.Fprintln(w, line)
+		}
+	}
+
 	fmt.Fprintf(w, "\nFiles on %s/%s:\n", goos, goarch)
 	shown := 0
 	for _, f := range m.Files {
