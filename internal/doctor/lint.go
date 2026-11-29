@@ -134,6 +134,7 @@ type linter struct {
 	used     map[string]bool
 	partial  bool
 	findings []Finding
+	included map[string]bool // registry paths already inspected through include
 }
 
 func (l *linter) add(f Finding) { l.findings = append(l.findings, f) }
@@ -190,6 +191,9 @@ func (l *linter) inspect(p, where, text string, dest bool) {
 	if refs.Partial {
 		l.partial = true
 	}
+	for _, inc := range refs.Includes {
+		l.include(p, prefix, inc)
+	}
 	for _, v := range refs.Vars {
 		l.used[v] = true
 		if _, ok := l.m.Variables[v]; !ok {
@@ -234,4 +238,22 @@ func destValues(d registry.PerOS) []string {
 		}
 	}
 	return out
+}
+
+// include checks a template that p includes, once, as if it were the
+// module's own: it is rendered with the module's data.
+func (l *linter) include(p, prefix, inc string) {
+	if l.included == nil {
+		l.included = map[string]bool{}
+	}
+	if l.included[inc] {
+		return
+	}
+	l.included[inc] = true
+	full, err := render.IncludePath(l.root, inc)
+	if err != nil {
+		l.add(Finding{Severity: Problem, Path: p, Message: prefix + err.Error()})
+		return
+	}
+	l.inspectFile(full)
 }

@@ -661,7 +661,8 @@ is installed, and it doesn't need a machine config. It reports:
   checked yet);
 - templates, and `dest` values, that don't parse;
 - templates and `dest` values that use a variable the module doesn't declare
-  (`{{ .Vars.edtor }}`), or a field templates don't have (`{{ .Hostnme }}`);
+  (`{{ .Vars.edtor }}`), or a field templates don't have (`{{ .Hostnme }}`),
+  following each `include` to the template it names (which must exist);
 - [variables](registry.md#variables) that no template or `dest` uses
   (a warning; not checked for a module whose templates use `.Vars` as a
   whole, as in `{{ index .Vars "name" }}`);

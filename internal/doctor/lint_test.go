@@ -190,3 +190,23 @@ func TestLintModule(t *testing.T) {
 		})
 	}
 }
+
+func TestLintIncludes(t *testing.T) {
+	root := writeFiles(t, map[string]string{
+		"registry.yaml":      "name: r\n",
+		"shared/header.tmpl": "# {{ .Vars.who }} {{ .Hostnme }}\n",
+		"a/module.yaml":      "name: a\nvariables:\n  who: {prompt: W}\nfiles:\n  - src: f.tmpl\n    dest: ~/f\n",
+		"a/f.tmpl":           "{{ include \"shared/header.tmpl\" . }}{{ include \"shared/missing.tmpl\" . }}\n",
+	})
+	groups, err := Lint(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(lines(groups), "\n")
+	if !strings.Contains(got, "shared/header.tmpl: uses .Hostnme") || !strings.Contains(got, `a/f.tmpl: include "shared/missing.tmpl"`) {
+		t.Errorf("findings:\n%s", got)
+	}
+	if strings.Contains(got, "variables.who: no template") {
+		t.Errorf("a variable used in an included template is used:\n%s", got)
+	}
+}
