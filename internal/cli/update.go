@@ -96,7 +96,7 @@ func runUpdate(cmd *cobra.Command, opts *rootOptions, backup, dryRun bool) error
 		return nil
 	}
 	fmt.Fprintln(out)
-	if err := runInstall(cmd, opts, nil, nil, "", nil, backup, dryRun); err != nil {
+	if err := runInstall(cmd, opts, nil, nil, nil, "", nil, backup, dryRun); err != nil {
 		return fmt.Errorf("the registry is updated, but installing failed: %w (fix it, then run `flamconf install`)", err)
 	}
 	return nil

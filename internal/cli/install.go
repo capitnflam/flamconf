@@ -25,6 +25,7 @@ func newInstallCmd(opts *rootOptions) *cobra.Command {
 		profiles []string
 		backup   bool
 		dryRun   bool
+		reask    []string
 	)
 	cmd := &cobra.Command{
 		Use:   "install [module...]",
@@ -35,7 +36,8 @@ With no module named, the modules already installed on this machine are
 installed again, which brings them up to date with the registry.
 
 Templates are filled with this machine's details and the module's variables.
-A variable is asked once and its answer saved; --set gives or changes one.
+A variable is asked once and its answer saved; --set gives or changes one,
+and --ask asks it again.
 
 --file reads the modules to install, and answers to their variables, from a
 YAML file, so the same setup can be installed again on any machine. Variables
@@ -49,16 +51,18 @@ nothing is installed; --backup moves such files into flamconf's backups
 folder first, and ` + "`flamconf restore`" + ` puts them back.`,
 		Example: `  flamconf install zsh nvim
   flamconf install git --set git.email=me@example.com
+  flamconf install --ask git.email
   flamconf install --file machine.yaml
   flamconf install --file machine.yaml --profile work
   flamconf install --file machine.yaml --profile work,server
   flamconf install --dry-run`,
 		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runInstall(cmd, opts, args, sets, file, profiles, backup, dryRun)
+			return runInstall(cmd, opts, args, sets, reask, file, profiles, backup, dryRun)
 		},
 	}
 	cmd.Flags().StringArrayVar(&sets, "set", nil, "set a variable, as module.variable=value (repeatable)")
+	cmd.Flags().StringSliceVar(&reask, "ask", nil, "ask these variables again, ignoring their saved answers: module.variable, a module for all of its own, or a shared variable (comma-separated or repeated)")
 	cmd.Flags().StringVarP(&file, "file", "f", "", "install the modules listed in this file, with its variable answers")
 	cmd.Flags().StringSliceVarP(&profiles, "profile", "p", nil, "use these profiles of the --file, in order, comma-separated or repeated (default: those matching this hostname)")
 	cmd.Flags().BoolVar(&backup, "backup", false, backupUsage)
@@ -68,7 +72,7 @@ folder first, and ` + "`flamconf restore`" + ` puts them back.`,
 	return cmd
 }
 
-func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file string, profiles []string, backup, dryRun bool) error {
+func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []string, file string, profiles []string, backup, dryRun bool) error {
 	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	unlock, err := lockConfig(cmd)
 	if err != nil {
@@ -139,6 +143,10 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 	if err != nil {
 		return err
 	}
+	savedVars, savedShared, err := forgetAnswers(reask, mods, cfg)
+	if err != nil {
+		return err
+	}
 	given := map[string]map[string]any{}
 	if inFile != nil {
 		for _, m := range mods {
@@ -166,14 +174,14 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets []string, file
 
 	ask := prompter(cmd.InOrStdin(), out)
 	lookup := secretLookup(cfg, cmd.InOrStdin(), errOut)
-	shared := &install.Shared{Saved: cfg.Vars, Set: sharedSets, Ask: ask}
+	shared := &install.Shared{Facts: facts, Saved: savedShared, Set: sharedSets, Ask: ask}
 	if inFile != nil {
 		shared.Given = inFile.Vars
 	}
 	var inputs []install.Module
 	newCfg := map[string]config.ModuleConfig{}
 	for _, m := range mods {
-		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, given[m.Name], overrides[m.Name], ask)
+		vars, err := install.ResolveVars(m, facts, savedVars[m.Name], given[m.Name], overrides[m.Name], ask)
 		if err != nil {
 			return err
 		}
@@ -342,13 +350,26 @@ func parseSets(sets []string, mods []*registry.Module) (map[string]map[string]st
 // prompter asks for variables on in, one line each.
 func prompter(in io.Reader, out io.Writer) install.Asker {
 	r := bufio.NewReader(in)
-	return func(module, name string, v registry.Variable) (string, bool, error) {
-		label := fmt.Sprintf("%s (%s.%s)", v.Prompt, module, name)
-		if module == "" {
-			label = fmt.Sprintf("%s (%s)", v.Prompt, name)
+	return func(q install.Question) (string, bool, error) {
+		if q.Problem != nil {
+			fmt.Fprintf(out, "  %v; try again.\n", q.Problem)
 		}
-		if v.Default != nil {
-			label += fmt.Sprintf(" [%v]", v.Default)
+		label := fmt.Sprintf("%s (%s.%s)", q.Var.Prompt, q.Module, q.Name)
+		if q.Module == "" {
+			label = fmt.Sprintf("%s (%s)", q.Var.Prompt, q.Name)
+		}
+		switch {
+		case len(q.Var.Choices) > 0:
+			label += " {" + q.Var.ChoiceList() + "}"
+		case q.Var.EffectiveType() == registry.VarBool:
+			label += " {yes, no}"
+		}
+		if q.Default != nil {
+			d := fmt.Sprint(q.Default)
+			if b, ok := q.Default.(bool); ok {
+				d = map[bool]string{true: "yes", false: "no"}[b]
+			}
+			label += fmt.Sprintf(" [%s]", d)
 		}
 		fmt.Fprint(out, label+": ")
 		line, err := r.ReadString('\n')
@@ -449,4 +470,54 @@ func tilde(p, home string) string {
 		return "~"
 	}
 	return "~" + string(filepath.Separator) + rel
+}
+
+// forgetAnswers returns the saved answers of the modules being installed,
+// and the saved shared answers, without the ones --ask names, so that those
+// are asked again. Each --ask entry is module.variable, a module (all of
+// its own variables), or a shared variable.
+func forgetAnswers(reask []string, mods []*registry.Module, cfg *config.Config) (map[string]map[string]any, map[string]any, error) {
+	saved := map[string]map[string]any{}
+	byName := map[string]*registry.Module{}
+	usedShared := map[string]bool{}
+	for _, m := range mods {
+		byName[m.Name] = m
+		saved[m.Name] = copyAnswers(cfg.Modules[m.Name].Vars)
+		for _, u := range m.Uses {
+			usedShared[u] = true
+		}
+	}
+	shared := copyAnswers(cfg.Vars)
+	for _, a := range reask {
+		mod, name, dotted := strings.Cut(a, ".")
+		switch {
+		case dotted:
+			m, ok := byName[mod]
+			if !ok {
+				return nil, nil, fmt.Errorf("--ask %s: module %s is not being installed", a, mod)
+			}
+			if _, ok := m.Variables[name]; !ok {
+				if _, isShared := m.Shared[name]; isShared {
+					return nil, nil, fmt.Errorf("--ask %s: %s is a shared variable; pass --ask %s", a, name, name)
+				}
+				return nil, nil, fmt.Errorf("--ask %s: module %s has no variable %q", a, mod, name)
+			}
+			delete(saved[mod], name)
+		case byName[a] != nil:
+			saved[a] = map[string]any{}
+		case usedShared[a]:
+			delete(shared, a)
+		default:
+			return nil, nil, fmt.Errorf("--ask %s: no module being installed is called %s or uses a shared variable %s", a, a, a)
+		}
+	}
+	return saved, shared, nil
+}
+
+func copyAnswers(vars map[string]any) map[string]any {
+	out := make(map[string]any, len(vars))
+	for k, v := range vars {
+		out[k] = v
+	}
+	return out
 }
