@@ -32,8 +32,11 @@ the way. Nothing is changed.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			reports, home, err := checkModules(cmd, opts, args)
 			if errors.Is(err, errNothingInstalled) {
-				fmt.Fprintln(cmd.OutOrStdout(), nothingInstalledNote)
-				return nil
+				if !asJSON {
+					fmt.Fprintln(cmd.OutOrStdout(), nothingInstalledNote)
+					return nil
+				}
+				err = nil // JSON with no modules
 			}
 			if err != nil {
 				return err

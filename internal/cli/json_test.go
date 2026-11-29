@@ -130,3 +130,18 @@ func TestStatusAndDoctorJSON(t *testing.T) {
 		t.Errorf("doctor --json = %+v", doc)
 	}
 }
+
+func TestJSONNothingInstalled(t *testing.T) {
+	isolate(t)
+	for _, c := range []string{"status", "doctor"} {
+		out, err := run(t, "--registry", exampleRegistry, c, "--json")
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", c, err, out)
+		}
+		var got struct{ Modules []any }
+		decodeJSON(t, out, &got)
+		if got.Modules == nil || len(got.Modules) != 0 {
+			t.Errorf("%s --json = %s", c, out)
+		}
+	}
+}
