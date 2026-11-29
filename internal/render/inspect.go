@@ -7,7 +7,7 @@ import (
 )
 
 // Fields are the top-level fields a template can use, such as {{ .OS }}.
-var Fields = []string{"OS", "Arch", "Hostname", "User", "Home", "Module", "Vars"}
+var Fields = []string{"OS", "Arch", "Hostname", "User", "Home", "ConfigDir", "Distro", "DistroLike", "Module", "Vars"}
 
 // Refs is what a template refers to, found without rendering it.
 type Refs struct {
@@ -17,23 +17,27 @@ type Refs struct {
 	// {{ .Foo }}, sorted.
 	Unknown []string
 	// Partial is true when the template may use variables in ways Vars
-	// doesn't list: it uses .Vars as a whole (as in {{ index .Vars "x" }})
-	// or passes data to templates it defines.
+	// doesn't list: it uses .Vars as a whole (as in {{ index .Vars "x" }}),
+	// passes data to templates it defines, or includes a template whose
+	// path isn't written out.
 	Partial bool
+	// Includes are the registry paths of the templates it includes with
+	// {{ include "path" . }}, sorted.
+	Includes []string
 }
 
 // Inspect parses a file template, or a destination when dest is true, and
 // reports what it refers to. A template that doesn't parse is an error.
 func Inspect(name, text string, dest bool) (Refs, error) {
-	fm := template.FuncMap{"env": funcs["env"], "secret": func(string) string { return "" }}
+	fm := template.FuncMap{"env": funcs["env"], "secret": func(string) string { return "" }, "include": func(string, any) string { return "" }}
 	if dest {
 		fm = destFuncs
 	}
-	t, err := template.New(name).Funcs(fm).Parse(text)
+	t, err := template.New(name).Funcs(withHelpers(fm)).Parse(text)
 	if err != nil {
 		return Refs{}, err
 	}
-	w := walker{vars: map[string]bool{}, unknown: map[string]bool{}}
+	w := walker{vars: map[string]bool{}, unknown: map[string]bool{}, includes: map[string]bool{}}
 	for _, at := range t.Templates() {
 		if at.Tree == nil || at.Tree.Root == nil {
 			continue
@@ -46,14 +50,14 @@ func Inspect(name, text string, dest bool) (Refs, error) {
 		}
 		w.list(at.Tree.Root, 0)
 	}
-	return Refs{Vars: keys(w.vars), Unknown: keys(w.unknown), Partial: w.partial}, nil
+	return Refs{Vars: keys(w.vars), Unknown: keys(w.unknown), Partial: w.partial, Includes: keys(w.includes)}, nil
 }
 
 // walker collects references. depth counts the with and range blocks around
 // a node: inside them, dot is no longer the template's data.
 type walker struct {
-	vars, unknown map[string]bool
-	partial       bool
+	vars, unknown, includes map[string]bool
+	partial                 bool
 }
 
 func (w *walker) list(l *parse.ListNode, depth int) {
@@ -89,6 +93,17 @@ func (w *walker) node(n parse.Node, depth int) {
 	case *parse.PipeNode:
 		w.pipe(n, depth)
 	case *parse.CommandNode:
+		if len(n.Args) > 0 {
+			if id, ok := n.Args[0].(*parse.IdentifierNode); ok && id.Ident == "include" {
+				if len(n.Args) > 1 {
+					if s, ok := n.Args[1].(*parse.StringNode); ok {
+						w.includes[s.Text] = true
+					} else {
+						w.partial = true
+					}
+				}
+			}
+		}
 		for _, a := range n.Args {
 			w.node(a, depth)
 		}
