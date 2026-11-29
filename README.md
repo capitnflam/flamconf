@@ -15,7 +15,9 @@ on each machine, filling in templates with that machine's details.
 - `status`, `diff` and `doctor` show what drifted, and `update` pulls the
   registry and installs again.
 
-> Status: early, and not released yet. Every command below works.
+> Status: released, but before 1.0, so the registry format and commands may
+> still change between versions; each change is listed in the
+> [release notes](https://github.com/capitnflam/flamconf/releases).
 
 ## Install
 
