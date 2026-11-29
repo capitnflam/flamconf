@@ -1,5 +1,14 @@
 name: npm
 description: npm settings, with the registry token kept out of the registry
+variables:
+  exact:
+    prompt: Save exact versions
+    type: bool            # yes or no; templates get a real true or false
+    default: true
+  registry:
+    prompt: npm registry
+    pattern: 'https://.+' # answers must match it as a whole
+    default: https://registry.npmjs.org/
 files:
   - src: npmrc.tmpl     # uses {{ secret "npm.token" }}; written private (0600)
     dest: ~/.npmrc

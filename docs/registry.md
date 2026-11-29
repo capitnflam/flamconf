@@ -149,6 +149,45 @@ Templates read a variable as `{{ .Vars.email }}`. Using a variable the module
 doesn't declare is an error, so a typo stops the install instead of writing an
 empty value.
 
+A variable can say what answers it takes, and work out its default on each
+machine:
+
+```yaml
+variables:
+  sign:
+    prompt: Sign commits
+    type: bool                    # string (default), bool or int
+    default: false
+  shell:
+    prompt: Login shell
+    choices: [zsh, bash, fish]    # the only answers allowed
+  email:
+    prompt: Git email
+    pattern: '[^@]+@[^@]+'        # a regular expression the whole answer matches
+    default: '{{ env "EMAIL" }}'  # a template, filled with the machine's facts and env
+  opener:
+    prompt: Program that opens files
+    default:                      # by platform, like dest
+      linux: xdg-open
+      darwin: open
+```
+
+| Field | Meaning |
+| --- | --- |
+| `type` | `string` (the default), `bool` or `int`. A `bool` answer is `yes`/`no` (or `true`/`false`, `y`/`n`, `1`/`0`), and templates get a real boolean, so `{{ if .Vars.sign }}` works. An `int` is a whole number. |
+| `choices` | The only answers allowed. The prompt lists them. |
+| `pattern` | For a string: a regular expression ([Go syntax](https://pkg.go.dev/regexp/syntax)) the whole answer must match. |
+| `default` | Used when the answer is empty. It can be a template using the [template fields](#templates) and `env` (but not `.Vars` or secrets), and a map by platform; a platform left out has no default. A template that comes out empty, such as an unset environment variable, counts as no default. |
+
+A typed answer is asked again until it fits. An answer given with `--set` or
+in an install file that doesn't fit is an error, and a saved answer that no
+longer fits (after the registry changed the variable) is asked again. A
+variable with no `type` keeps a value written in an install file as YAML reads
+it, as it always has, so `sign: true` stays a boolean.
+
+Don't put secrets in defaults: an answer is saved in the machine config. Use
+[secrets](#secrets) for them.
+
 #### Shared variables
 
 When several modules need the same answer, such as your email for git, jj and

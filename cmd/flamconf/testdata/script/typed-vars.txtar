@@ -1,0 +1,38 @@
+# Typed variables: answers are checked and asked again, and templates get
+# real booleans; a default can be a template and differ by platform.
+
+env FLAMCONF_TEST_EMAIL=env@example.com
+stdin answers
+exec flamconf --registry registry install app
+stdout '"maybe" is not yes or no; try again.'
+stdout 'Email \(app.email\) \[env@example.com\]'
+cmp home/.app.conf want/app.conf
+
+! exec flamconf --registry registry install app --set app.color=red
+stderr '"red" is not one of blue, green'
+
+-- answers --
+green
+
+maybe
+yes
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+variables:
+  color: {prompt: Color, choices: [blue, green], default: blue}
+  email: {prompt: Email, default: '{{ env "FLAMCONF_TEST_EMAIL" }}'}
+  sign: {prompt: Sign, type: bool}
+files:
+  - src: app.conf.tmpl
+    dest: ~/.app.conf
+    install: copy
+-- registry/app/app.conf.tmpl --
+color={{ .Vars.color }}
+email={{ .Vars.email }}
+{{ if .Vars.sign }}signed{{ end }}
+-- want/app.conf --
+color=green
+email=env@example.com
+signed

@@ -83,24 +83,14 @@ func printModule(w io.Writer, m *registry.Module, layered bool, goos, goarch str
 		}
 		sort.Strings(names)
 		for _, n := range names {
-			v := m.Variables[n]
-			line := fmt.Sprintf("  %s: %s", n, v.Prompt)
-			if v.Default != nil {
-				line += fmt.Sprintf(" (default: %v)", v.Default)
-			}
-			fmt.Fprintln(w, line)
+			fmt.Fprintln(w, describeVar(n, m.Variables[n], goos))
 		}
 	}
 
 	if len(m.Uses) > 0 {
 		fmt.Fprintln(w, "\nShared variables (asked once for every module that uses them):")
 		for _, n := range m.Uses {
-			v := m.Shared[n]
-			line := fmt.Sprintf("  %s: %s", n, v.Prompt)
-			if v.Default != nil {
-				line += fmt.Sprintf(" (default: %v)", v.Default)
-			}
-			fmt.Fprintln(w, line)
+			fmt.Fprintln(w, describeVar(n, m.Shared[n], goos))
 		}
 	}
 
@@ -164,4 +154,28 @@ func suggestedCommands(m *registry.Module, goos string) []string {
 		cmds = append(cmds, line)
 	}
 	return cmds
+}
+
+// describeVar is a line of show about a variable: its prompt, what answers
+// it takes, and its default on goos.
+func describeVar(name string, v registry.Variable, goos string) string {
+	line := fmt.Sprintf("  %s: %s", name, v.Prompt)
+	var notes []string
+	switch {
+	case len(v.Choices) > 0:
+		notes = append(notes, "one of "+v.ChoiceList())
+	case v.EffectiveType() == registry.VarBool:
+		notes = append(notes, "yes or no")
+	case v.EffectiveType() == registry.VarInt:
+		notes = append(notes, "a whole number")
+	case v.Pattern != "":
+		notes = append(notes, "matching "+v.Pattern)
+	}
+	if d, ok := v.DefaultFor(goos); ok {
+		notes = append(notes, fmt.Sprintf("default: %v", d))
+	}
+	if len(notes) > 0 {
+		line += " (" + strings.Join(notes, "; ") + ")"
+	}
+	return line
 }
