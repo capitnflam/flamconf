@@ -4,9 +4,48 @@ What changed in each release of flamconf, newest first. The
 [GitHub releases](https://github.com/capitnflam/flamconf/releases) list every
 change, with links to the pull requests; changes made since the latest
 release are in
-[the comparison with main](https://github.com/capitnflam/flamconf/compare/v0.2.2...main).
+[the comparison with main](https://github.com/capitnflam/flamconf/compare/v0.3.0...main).
 
 To upgrade, see [Installing flamconf](install.md).
+
+## v0.3.0
+
+*2026-11-29.*
+
+New:
+
+- [Shared variables](registry.md#shared-variables): declare an answer once in
+  `registry.yaml`, such as your email, and every module that `uses` it gets
+  it, asked once.
+- [Variables](registry.md#variables) take a `type` (`string`, `bool` or
+  `int`), `choices` and a `pattern` that answers must match, and their
+  defaults can use the machine's details.
+- `flamconf show <module>` lists the answers saved on this machine, and
+  `install --ask` asks them again.
+- [Template helpers](registry.md#templates) (`lower`, `replace`, `default`,
+  `quote` and more), `include` to share a snippet between templates, and
+  facts for the config folder and the Linux distribution.
+- [Suggested commands](registry.md#suggested-commands) per Linux
+  distribution, such as `linux/arch` or `linux/fedora`.
+- Folder trees leave out OS and editor files (`.DS_Store`, swap files, ...),
+  and a file entry can list more under `ignore`.
+- `install --file ... --prune` uninstalls the modules an install file no
+  longer lists, and [`flamconf export`](commands.md#export) writes an install
+  file from this machine's setup.
+- `list`, `status` and `doctor` take [`--json`](commands.md#json-output).
+- A [troubleshooting page](troubleshooting.md), with how to move from other
+  dotfile managers.
+
+Fixed:
+
+- `install`, `update` and `watch` keep going, with a warning, when an
+  installed module is gone from the registry.
+- Two flamconf commands at once (such as `watch` and an `install`) no longer
+  save over each other's changes: one waits for the other.
+- Updating a copy writes it in place, so a program reading it (common on
+  Windows) can't make the update fail.
+- `status`, `diff`, `doctor` and `save` succeed when nothing is installed
+  yet, and `status` says "The file is in sync." for a single file.
 
 ## v0.2.2
 

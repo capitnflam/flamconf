@@ -35,6 +35,8 @@ A command that fails prints `error: ...` and exits with status 1.
 
 ### JSON output
 
+*Added in [v0.3.0](changelog.md#v030).*
+
 `list`, `status` and `doctor` take `--json` to print their result as JSON,
 for scripts and editor integrations. Only the JSON goes to standard output;
 errors and warnings go to standard error. New fields may be added, but
@@ -395,6 +397,8 @@ A module you remove from the file stays installed until you run install with
 `--prune`, which uninstalls it, so the machine matches the file.
 
 ## `export`
+
+*Added in [v0.3.0](changelog.md#v030).*
 
 ```sh
 flamconf export > machine.yaml
