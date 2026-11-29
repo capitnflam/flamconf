@@ -205,7 +205,10 @@ flamconf install                                   # bring installed modules up 
 
 Installs the named modules, after the modules they `require`. With no module
 named, it installs again the modules already on this machine, which brings
-them up to date with the registry.
+them up to date with the registry. An installed module that the registry no
+longer has (it was removed or renamed there) is skipped with a warning, and
+its files are left as they are until you run `flamconf uninstall` on it;
+`update` and `watch` do the same.
 
 The first time a module is installed, flamconf asks for each of its
 [variables](registry.md#variables) (an empty answer takes the default) and
@@ -619,7 +622,9 @@ fixing, with what to do about each:
   symlinks can be created now (warnings);
 - the [`tools`](registry.md#tools) a module lists that aren't on `PATH`, with
   the module's suggested commands to install them;
-- modules that can't be checked, such as one no longer in the registry.
+- installed modules that are no longer in the registry, with the
+  `flamconf uninstall` that removes their files;
+- modules that can't be checked for another reason.
 
 It changes nothing. It exits with status 1 when it finds a problem, so it can
 run in scripts; warnings alone don't fail it.

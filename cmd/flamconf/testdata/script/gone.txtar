@@ -1,0 +1,46 @@
+# A module removed (or renamed) in the registry doesn't stop the other
+# installed modules from being installed again: its files are left as they
+# are, with a warning, until it is uninstalled.
+
+[!symlinks] skip 'needs symlinks'
+
+exec flamconf init registry
+exec flamconf install keep drop
+islink home/.drop.conf registry/drop/drop.conf
+
+rm registry/drop
+cp want/keep.conf registry/keep/keep.conf
+
+exec flamconf install
+stderr 'warning: drop is installed but no longer in the registry'
+cmp home/.keep.conf want/keep.conf
+islink home/.drop.conf
+
+! exec flamconf doctor
+stdout 'fix: run `flamconf uninstall drop`'
+
+exec flamconf uninstall drop
+! exists home/.drop.conf
+
+exec flamconf install
+! stderr .
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/keep/module.yaml --
+name: keep
+files:
+  - src: keep.conf
+    dest: ~/.keep.conf
+    install: copy
+-- registry/keep/keep.conf --
+v1
+-- registry/drop/module.yaml --
+name: drop
+files:
+  - src: drop.conf
+    dest: ~/.drop.conf
+-- registry/drop/drop.conf --
+drop
+-- want/keep.conf --
+v2
