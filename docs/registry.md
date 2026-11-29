@@ -190,6 +190,8 @@ Don't put secrets in defaults: an answer is saved in the machine config. Use
 
 #### Shared variables
 
+*Added in [v0.3.0](changelog.md#v030).*
+
 When several modules need the same answer, such as your email for git, jj and
 npm, declare it once in `registry.yaml` and list it under `uses` in each
 module that needs it:
