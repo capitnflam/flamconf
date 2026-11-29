@@ -1,0 +1,33 @@
+# Templates have string helpers, include shared templates from the registry,
+# and know the OS config folder.
+
+exec flamconf --registry registry install app --set app.name='Ada Lovelace'
+cmp home/.app.conf want/app.conf
+
+# An include that leaves the registry is refused.
+cp registry/app/bad.tmpl registry/app/app.conf.tmpl
+! exec flamconf --registry registry install app
+stderr 'must be inside the registry'
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/shared/header.tmpl --
+# managed for {{ .Module }}
+-- registry/app/module.yaml --
+name: app
+variables:
+  name: {prompt: Name}
+files:
+  - src: app.conf.tmpl
+    dest: ~/.app.conf
+    install: copy
+-- registry/app/app.conf.tmpl --
+{{ include "shared/header.tmpl" . -}}
+user={{ .Vars.name | lower | replace " " "." }}
+{{ if .ConfigDir }}config=set{{ end }}
+-- registry/app/bad.tmpl --
+{{ include "../outside.tmpl" . }}
+-- want/app.conf --
+# managed for app
+user=ada.lovelace
+config=set
