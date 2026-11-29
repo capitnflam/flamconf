@@ -56,6 +56,11 @@ layer overrides from it.`,
   flamconf layer add https://github.com/you/dotfiles --branch laptop`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			unlock, lerr := lockConfig(cmd)
+			if lerr != nil {
+				return lerr
+			}
+			defer unlock()
 			return runLayerAdd(cmd, args[0], branch)
 		},
 	}
@@ -166,6 +171,11 @@ install them again once the layer is gone to get them from the layers below.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: completeLayers,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			unlock, lerr := lockConfig(cmd)
+			if lerr != nil {
+				return lerr
+			}
+			defer unlock()
 			return runLayerRemove(cmd, args[0])
 		},
 	}
