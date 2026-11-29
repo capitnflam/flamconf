@@ -119,6 +119,7 @@ Set `FLAMCONF_CONFIG_DIR` to use another folder.
 | Rendered templates, which installed links point to | `rendered/` |
 | Files moved out of the way by `--backup` | `backups/` |
 | Secrets for templates (yours to write, `chmod 600`) | `secrets.yaml` |
+| The lock held by a command changing the config or the installed files | `lock` |
 
 Installed links point into `registry/`, `layers/` and `rendered/`, so don't
 delete them while modules are installed. If a clone in `registry/` or

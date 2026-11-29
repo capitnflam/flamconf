@@ -32,6 +32,14 @@ takes:
 
 A command that fails prints `error: ...` and exits with status 1.
 
+Commands that change your files or flamconf's records of them (`install`,
+`update`, `edit`, `adopt`, `save`, `uninstall`, `restore`, `init`, `layer`,
+and each round of `watch`) run one at a time. If another one is running, such
+as an `install` still asking its questions, a second one prints
+`Waiting for another flamconf command to finish...` and goes on once it is
+done. Commands that only read (`status`, `diff`, `doctor`, `list`, `show`)
+never wait.
+
 ## `init`
 
 ```sh
