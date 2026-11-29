@@ -1,0 +1,67 @@
+# edit opens a module's registry files in $EDITOR, then installs the module
+# again, so a template's output and a copy follow the edit. Nothing is
+# installed when the editor fails, or with --no-install.
+
+exec flamconf init registry
+exec flamconf install app
+cmp home/.app.conf want/v1
+
+env EDITOR=fakeedit
+env FAKEEDIT_TEXT=edited
+exec flamconf edit app
+stdout 'Editing 2 files of app with fakeedit \(\$EDITOR\)'
+stdout 'Installing app again'
+cmp registry/app/app.conf.tmpl want/tmpl-edited
+cmp home/.app.conf want/v2
+cmp home/.copy.conf want/copy-edited
+
+# The editor fails: the registry keeps the edit, but nothing is installed.
+env FAKEEDIT_FAIL=1
+! exec flamconf edit app
+! stdout 'Installing app again'
+cmp home/.app.conf want/v2
+
+# --no-install only edits.
+env FAKEEDIT_FAIL=
+exec flamconf edit app --no-install
+! stdout 'Installing app again'
+cmp home/.app.conf want/v2
+
+# A module that isn't installed is edited, but not installed.
+exec flamconf edit other
+stdout '`flamconf install other` installs it'
+! exists home/.other.conf
+
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: app.conf.tmpl
+    dest: ~/.app.conf
+    install: copy
+  - src: copy.conf
+    dest: ~/.copy.conf
+    install: copy
+-- registry/app/app.conf.tmpl --
+module = {{ .Module }}
+-- registry/app/copy.conf --
+copy
+-- registry/other/module.yaml --
+name: other
+files:
+  - src: other.conf
+    dest: ~/.other.conf
+-- registry/other/other.conf --
+other
+-- want/v1 --
+module = app
+-- want/tmpl-edited --
+module = {{ .Module }}
+edited
+-- want/v2 --
+module = app
+edited
+-- want/copy-edited --
+copy
+edited

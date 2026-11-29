@@ -1,0 +1,32 @@
+# init --new writes a new registry with an example git module, uses it where
+# it is, and the module installs. It refuses a folder with anything in it.
+
+exec flamconf init --new dotfiles
+stdout 'Created a new registry'
+exists dotfiles/registry.yaml
+exists dotfiles/README.md
+exists dotfiles/git/module.yaml
+exists dotfiles/git/gitconfig.tmpl
+grep '^name: dotfiles$' dotfiles/registry.yaml
+
+exec flamconf lint dotfiles
+exec flamconf list
+stdout '^git'
+
+exec flamconf install git --set git.name=Ada --set git.email=ada@example.com
+grep 'name = Ada' home/.gitconfig
+grep 'email = ada@example.com' home/.gitconfig
+
+# A folder with something in it is refused, and left alone.
+! exec flamconf init --new taken
+stderr 'taken'
+cmp taken/notes.txt want/notes.txt
+! exists taken/registry.yaml
+
+! exec flamconf init --new other --force
+! exists other
+
+-- taken/notes.txt --
+mine
+-- want/notes.txt --
+mine

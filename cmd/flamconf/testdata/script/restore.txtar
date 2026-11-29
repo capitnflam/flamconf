@@ -1,0 +1,61 @@
+# restore lists the backups, puts back one file of a named backup or all of
+# the latest, shows a dry run, and refuses to replace a copy edited since.
+
+exec flamconf --registry registry install app --backup
+stdout 'backed up'
+isfile home/.a.conf
+cmp home/.a.conf registry/app/a.conf
+
+exec flamconf --registry registry restore
+stdout '2 files'
+stdout 'moved aside for app'
+
+# A dry run changes nothing.
+exec flamconf --registry registry restore latest --dry-run
+cmp home/.a.conf registry/app/a.conf
+
+# One file at a time: the other stays in the backup.
+exec flamconf --registry registry restore latest home/.a.conf
+cmp home/.a.conf want/a-mine
+cmp home/.b.conf registry/app/b.conf
+exec flamconf --registry registry restore
+stdout '1 file'
+
+# A copy edited since it was installed is in the way: nothing is restored.
+cp want/b-edited home/.b.conf
+! exec flamconf --registry registry restore latest
+cmp home/.b.conf want/b-edited
+
+# Once it is out of the way, the last file comes back and the empty backup
+# is deleted.
+rm home/.b.conf
+exec flamconf --registry registry restore latest
+cmp home/.b.conf want/b-mine
+exec flamconf --registry registry restore
+! stdout 'moved aside'
+
+-- home/.a.conf --
+my a
+-- home/.b.conf --
+my b
+-- want/a-mine --
+my a
+-- want/b-mine --
+my b
+-- want/b-edited --
+edited copy
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: a.conf
+    dest: ~/.a.conf
+    install: copy
+  - src: b.conf
+    dest: ~/.b.conf
+    install: copy
+-- registry/app/a.conf --
+from the registry a
+-- registry/app/b.conf --
+from the registry b
