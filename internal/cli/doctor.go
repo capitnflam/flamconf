@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -49,7 +50,10 @@ alone don't fail.`,
 			}
 			for _, r := range reports {
 				var fs []doctor.Finding
-				if r.err != nil {
+				var gone goneError
+				if errors.As(r.err, &gone) {
+					fs = append(fs, doctor.Finding{Severity: doctor.Problem, Message: "installed, but no longer in the registry", Fix: goneFix(r.name)})
+				} else if r.err != nil {
 					fs = append(fs, doctor.Finding{Severity: doctor.Problem, Message: fmt.Sprintf("can't check: %v", r.err)})
 				} else {
 					fs = append(fs, doctor.Files(r.name, r.files)...)
