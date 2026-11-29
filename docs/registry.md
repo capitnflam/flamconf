@@ -394,13 +394,44 @@ A template sees:
 | `{{ .Hostname }}` | the machine's name |
 | `{{ .User }}` | your login name (without the domain, on Windows) |
 | `{{ .Home }}` | your home folder |
+| `{{ .ConfigDir }}` | where programs keep their settings: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Application Support` on macOS, `%AppData%` on Windows |
+| `{{ .Distro }}` | the Linux distribution, as `ID` in `/etc/os-release` (`ubuntu`, `fedora`, `arch`, ...); empty on macOS and Windows |
+| `{{ .DistroLike }}` | the distributions it is like, as `ID_LIKE` (Ubuntu's is `[debian]`) |
 | `{{ .Module }}` | the module's name |
 | `{{ .Vars.name }}` | the module's variable `name` |
 | `{{ env "NAME" }}` | the environment variable `NAME`, or nothing if it isn't set; a file using one is kept private (`FLAMCONF_SECRET_*` variables are refused: use `secret`) |
 | `{{ secret "name" }}` | the secret `name`, from this machine (see [Secrets](#secrets)) |
 
 All of `text/template` works: `if`, `eq`, `range`, and `{{-` / `-}}` to trim
-whitespace.
+whitespace. flamconf adds these functions, in templates, `dest` values and
+variable defaults. The value they work on comes last, so they chain in
+pipelines, as in `{{ .Vars.name | lower | replace " " "." }}`:
+
+| Function | Gives |
+| --- | --- |
+| `lower`, `upper` | the text in lower or upper case |
+| `trim` | the text without spaces around it |
+| `replace "old" "new"` | the text with every `old` replaced by `new` |
+| `split "sep"`, `join "sep"` | the text split into a list at `sep`; a list joined into text with `sep` |
+| `contains "sub"`, `hasPrefix "pre"`, `hasSuffix "suf"` | whether the text contains, starts with or ends with it, for `if` |
+| `default "value"` | `value` when the input is empty (`""`, `false`, `0` or nothing) |
+| `quote` | the text in double quotes, escaped |
+
+`{{ include "shared/header.tmpl" . }}` renders another template of the
+registry in place, such as a header several modules share. The path is from
+the registry's top folder (the layer's, with
+[layers](#layering-registries)), with `/` between folders, and must stay
+inside it. Pass `.` so the included template sees the same module, variables
+and facts. A folder without a `module.yaml`, such as `shared/`, is not a
+module, so it is a good place for them. A file using a secret through an
+include is kept private, and `lint` checks included templates too.
+
+`{{ .ConfigDir }}` lets one `dest` cover every platform, for programs that
+use the OS's config folder:
+
+```yaml
+dest: '{{ .ConfigDir }}/Code/User/settings.json'
+```
 
 ```
 [user]
