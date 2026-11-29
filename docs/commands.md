@@ -623,6 +623,8 @@ zsh
 
 Lists each file of the installed modules (or of the modules named), and how
 it compares with what `flamconf install` would put there. It changes nothing.
+With nothing installed and no module named, `status`, `diff`, `doctor` and
+`save` say so and exit with status 0.
 
 | State | Meaning | What install does |
 | --- | --- | --- |
