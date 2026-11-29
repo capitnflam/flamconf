@@ -11,6 +11,7 @@ import (
 
 	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/doctor"
+	"github.com/capitnflam/flamconf/internal/render"
 )
 
 // lookPath finds a program on PATH. Tests replace it.
@@ -42,6 +43,10 @@ alone don't fail.`,
 				return err
 			}
 			var all []doctor.Finding
+			facts, err := render.MachineFacts(runtime.GOOS)
+			if err != nil {
+				return err
+			}
 			if renderedDir, err := config.RenderedDir(); err == nil {
 				if why := symlinksWork(renderedDir, runtime.GOOS); why != nil {
 					fmt.Fprintf(out, "warning: %v\n  Files that should be links are installed as copies.\n\n", why)
@@ -59,7 +64,7 @@ alone don't fail.`,
 					fs = append(fs, doctor.Files(r.name, r.files)...)
 				}
 				if r.module != nil && r.module.SupportsOS(runtime.GOOS) {
-					fs = append(fs, doctor.Tools(r.module, runtime.GOOS, lookPath)...)
+					fs = append(fs, doctor.Tools(r.module, runtime.GOOS, distros(facts), lookPath)...)
 				}
 				printFindings(out, r.name, fs, home)
 				all = append(all, fs...)
