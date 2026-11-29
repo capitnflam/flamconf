@@ -31,6 +31,10 @@ the way. Nothing is changed.`,
 		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			reports, home, err := checkModules(cmd, opts, args)
+			if errors.Is(err, errNothingInstalled) {
+				fmt.Fprintln(cmd.OutOrStdout(), nothingInstalledNote)
+				return nil
+			}
 			if err != nil {
 				return err
 			}
@@ -44,6 +48,13 @@ the way. Nothing is changed.`,
 	addJSONFlag(cmd, &asJSON)
 	return cmd
 }
+
+// errNothingInstalled is checkModules' error when no module is named and
+// none is installed. status, diff, doctor and save print
+// nothingInstalledNote and succeed: nothing is wrong.
+var errNothingInstalled = errors.New("nothing installed yet; name the modules to check (see `flamconf list`)")
+
+const nothingInstalledNote = "Nothing is installed yet, so there is nothing to check. Install modules with `flamconf install` (see `flamconf list`)."
 
 // moduleReport is the state of one module's files, or why they can't be
 // checked.
@@ -85,7 +96,7 @@ func checkModules(cmd *cobra.Command, opts *rootOptions, names []string) ([]modu
 		}
 		sort.Strings(names)
 		if len(names) == 0 {
-			return nil, "", errors.New("nothing installed yet; name the modules to check (see `flamconf list`)")
+			return nil, "", errNothingInstalled
 		}
 	}
 
@@ -191,8 +202,12 @@ func printStatus(w io.Writer, reports []moduleReport, home string) {
 	}
 	fmt.Fprintln(w)
 	switch {
+	case total == 0:
+		fmt.Fprintln(w, "No files to check.")
+	case off == 0 && total == 1:
+		fmt.Fprintln(w, "The file is in sync.")
 	case off == 0:
-		fmt.Fprintf(w, "All %s in sync.\n", count(total, "file is", "files are"))
+		fmt.Fprintf(w, "All %d files are in sync.\n", total)
 	default:
 		verb := "need"
 		if off == 1 {

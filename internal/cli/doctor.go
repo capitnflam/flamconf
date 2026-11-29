@@ -40,6 +40,10 @@ alone don't fail.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			reports, home, err := checkModules(cmd, opts, args)
+			if errors.Is(err, errNothingInstalled) {
+				fmt.Fprintln(cmd.OutOrStdout(), nothingInstalledNote)
+				return nil
+			}
 			if err != nil {
 				return err
 			}
