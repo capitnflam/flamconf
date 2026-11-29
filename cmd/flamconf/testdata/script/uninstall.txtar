@@ -28,8 +28,8 @@ exec flamconf --registry registry uninstall app extra
 cmp home/.app.copy want/edited
 exists home/.app.user
 
-! exec flamconf --registry registry status
-stderr 'nothing installed yet'
+exec flamconf --registry registry status
+stdout 'Nothing is installed yet'
 
 -- registry/registry.yaml --
 name: e2e
