@@ -51,6 +51,11 @@ new files yourself.`,
   flamconf adopt ~/.vimrc --dry-run`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			unlock, lerr := lockConfig(cmd)
+			if lerr != nil {
+				return lerr
+			}
+			defer unlock()
 			return runAdopt(cmd, opts, args, module, copied, dryRun)
 		},
 	}
