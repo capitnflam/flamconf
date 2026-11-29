@@ -123,6 +123,12 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
 		if len(names) == 0 {
 			return errors.New("nothing installed yet; name the modules to install (see `flamconf list`)")
 		}
+		var gone []string
+		names, gone = splitGone(reg, names)
+		warnGone(errOut, gone)
+		if len(names) == 0 {
+			return nil
+		}
 	}
 	mods, err := reg.InstallOrder(names)
 	if err != nil {

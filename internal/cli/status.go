@@ -108,6 +108,12 @@ func checkModules(cmd *cobra.Command, opts *rootOptions, names []string) ([]modu
 func checkModule(reg *registry.Registry, name string, cfg *config.Config, st *config.State, facts render.Facts, lookup render.SecretFunc, iopts install.Options) (*registry.Module, []install.FileStatus, error) {
 	m, err := reg.Module(name)
 	if err != nil {
+		if _, ok := cfg.Modules[name]; ok {
+			return nil, nil, goneError{name}
+		}
+		if _, ok := st.Modules[name]; ok {
+			return nil, nil, goneError{name}
+		}
 		return nil, nil, err
 	}
 	if !m.SupportsOS(iopts.GOOS) {
