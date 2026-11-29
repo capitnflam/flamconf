@@ -20,6 +20,7 @@ nav:
   - Commands: commands.md
   - How files are installed: files.md
   - Troubleshooting: troubleshooting.md
+  - Changelog: changelog.md
 
 theme:
   name: material
