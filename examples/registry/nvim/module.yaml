@@ -11,6 +11,8 @@ tools: [nvim]
 commands:
   - description: Install Neovim
     run:
-      linux: sudo apt install neovim
+      linux: sudo apt install neovim            # Debian, Ubuntu and any distribution without its own line
+      linux/fedora: sudo dnf install neovim     # by distribution: ID or ID_LIKE in /etc/os-release
+      linux/arch: sudo pacman -S neovim
       darwin: brew install neovim
       windows: winget install Neovim.Neovim
