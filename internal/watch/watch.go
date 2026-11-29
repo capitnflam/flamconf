@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/capitnflam/flamconf/internal/registry"
 )
 
 // DefaultDebounce is how long Run waits after a change for more changes,
@@ -214,7 +216,9 @@ func addTree(w *fsnotify.Watcher, dir string, found map[string]bool) error {
 	})
 }
 
-// ignored reports whether path is inside a .git folder under one of roots.
+// ignored reports whether path is inside a .git folder under one of roots,
+// or is (or is in) one of the files install never takes from a folder tree,
+// such as an editor's swap file.
 func ignored(roots []string, path string) bool {
 	for _, root := range roots {
 		rel, err := filepath.Rel(root, path)
@@ -222,7 +226,7 @@ func ignored(roots []string, path string) bool {
 			continue
 		}
 		for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
-			if part == ".git" {
+			if part == ".git" || registry.IgnoredName(part) {
 				return true
 			}
 		}

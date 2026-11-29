@@ -152,11 +152,8 @@ func (l *linter) templates(f registry.File) {
 		}
 		return
 	}
-	err = filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && render.IsTemplate(p) {
+	err = l.m.WalkTree(f, src, func(p, _ string, _ fs.FileInfo) error {
+		if render.IsTemplate(p) {
 			l.inspectFile(p)
 		}
 		return nil

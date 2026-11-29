@@ -161,6 +161,9 @@ func TestIgnored(t *testing.T) {
 		{filepath.Join(root, ".git", "HEAD"), true},
 		{filepath.Join(root, "sub", ".git", "HEAD"), true},
 		{filepath.Join(root, ".gitignore"), false},
+		{filepath.Join(root, "app", ".app.conf.swp"), true},
+		{filepath.Join(root, "app", "app.conf~"), true},
+		{filepath.Join(root, ".DS_Store"), true},
 		{filepath.Join("r", ".git", "HEAD"), false}, // not under a root
 	} {
 		if got := ignored([]string{filepath.Join("r", "other"), root}, tc.path); got != tc.want {
