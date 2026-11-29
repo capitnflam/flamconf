@@ -191,6 +191,12 @@ func runAdopt(cmd *cobra.Command, opts *rootOptions, args []string, module strin
 		cfg.Modules = map[string]config.ModuleConfig{}
 	}
 	cfg.Modules[module] = config.ModuleConfig{Vars: ap.vars}
+	for n, v := range ap.shared {
+		if cfg.Vars == nil {
+			cfg.Vars = map[string]any{}
+		}
+		cfg.Vars[n] = v
+	}
 	if err := config.Save(cfg); err != nil {
 		return err
 	}
@@ -222,6 +228,7 @@ type adoptPlan struct {
 	opts    install.Options
 	linkErr error // why symlinks can't be created, or nil
 	vars    map[string]any
+	shared  map[string]any // the shared variables the module uses
 }
 
 // planAdopt loads the registry again, with the adopted files, and plans
@@ -236,8 +243,13 @@ func planAdopt(cmd *cobra.Command, opts *rootOptions, module string, cfg *config
 		return nil, err
 	}
 	ap := &adoptPlan{}
-	ap.vars, err = install.ResolveVars(m, cfg.Modules[module].Vars, nil, nil, prompter(cmd.InOrStdin(), cmd.OutOrStdout()))
+	ask := prompter(cmd.InOrStdin(), cmd.OutOrStdout())
+	ap.vars, err = install.ResolveVars(m, cfg.Modules[module].Vars, nil, nil, ask)
 	if err != nil {
+		return nil, err
+	}
+	shared := &install.Shared{Saved: cfg.Vars, Ask: ask}
+	if ap.shared, err = shared.For(m); err != nil {
 		return nil, err
 	}
 	renderedDir, err := config.RenderedDir()
@@ -253,7 +265,7 @@ func planAdopt(cmd *cobra.Command, opts *rootOptions, module string, cfg *config
 	lookup := secretLookup(cfg, cmd.InOrStdin(), cmd.ErrOrStderr())
 	ap.plan, err = install.Build([]install.Module{{
 		Module: m,
-		Data:   render.Data{Facts: facts, Module: m.Name, Vars: ap.vars, Secrets: lookup},
+		Data:   render.Data{Facts: facts, Module: m.Name, Vars: install.WithShared(ap.vars, ap.shared), Secrets: lookup},
 	}}, st, ap.opts)
 	if err != nil {
 		return nil, err

@@ -1,2 +1,6 @@
 name: example
 description: A small registry showing every module feature
+variables:              # shared: asked once per machine, for every module listing them in uses
+  editor:
+    prompt: Default editor
+    default: nvim

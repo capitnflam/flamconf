@@ -82,7 +82,13 @@ type Module struct {
 	Platforms []string            `yaml:"platforms"`
 	Requires  []string            `yaml:"requires"`
 	Variables map[string]Variable `yaml:"variables"`
-	Files     []File              `yaml:"files"`
+	// Uses names the registry's shared variables the module's templates
+	// read, as {{ .Vars.name }} like its own.
+	Uses []string `yaml:"uses"`
+	// Shared holds the registry's declaration of each variable in Uses,
+	// filled in when the registry is loaded.
+	Shared map[string]Variable `yaml:"-"`
+	Files  []File              `yaml:"files"`
 	// Tools lists the programs the module's files are for, such as nvim,
 	// each the same on every platform or set per platform. `flamconf doctor`
 	// reports the ones not found on PATH.
