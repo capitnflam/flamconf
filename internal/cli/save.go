@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -57,6 +58,10 @@ changes yourself.`,
 func runSave(cmd *cobra.Command, opts *rootOptions, args []string, dryRun, force bool) error {
 	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	reports, home, err := checkModules(cmd, opts, args)
+	if errors.Is(err, errNothingInstalled) {
+		fmt.Fprintln(out, "Nothing is installed yet, so there is nothing to save.")
+		return nil
+	}
 	if err != nil {
 		return err
 	}

@@ -117,7 +117,7 @@ $ flamconf status
 git
   in sync     ~/.gitconfig (link)
 
-All 1 file is in sync.
+The file is in sync.
 $ flamconf doctor
 git: ok
 
