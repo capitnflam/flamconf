@@ -38,6 +38,11 @@ module that still lists the file stops at it on the next install, unless
   flamconf restore latest --dry-run`,
 		ValidArgsFunction: completeBackups,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			unlock, lerr := lockConfig(cmd)
+			if lerr != nil {
+				return lerr
+			}
+			defer unlock()
 			return runRestore(cmd, args, dryRun)
 		},
 	}
