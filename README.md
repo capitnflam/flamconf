@@ -77,6 +77,7 @@ flamconf install --file machine.yaml            # install the modules and answer
 flamconf install -f machine.yaml --profile work # plus the file's modules for work machines
 flamconf install --dry-run                      # what reinstalling would change
 flamconf install                                # bring installed modules up to date
+flamconf export > machine.yaml                  # an install file to set up another machine the same way
 flamconf adopt ~/.vimrc                         # move a file you have into the registry, link it back
 flamconf edit zsh                               # edit a module's files in $EDITOR, then install it again
 flamconf save                                   # copy edits of installed copies back into the registry

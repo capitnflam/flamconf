@@ -1,0 +1,69 @@
+# export writes an install file that sets up another machine like this one,
+# and install --file --prune uninstalls the modules the file no longer lists.
+
+[!symlinks] skip 'needs symlinks'
+
+exec flamconf init registry
+exec flamconf install git jj --set email=me@example.com --set git.name=Grace
+exec flamconf export -o machine.yaml
+cmp machine.yaml want/machine.yaml
+
+# Another machine: its own home and config folder.
+env HOME=$WORK/home2
+env USERPROFILE=$WORK/home2
+env FLAMCONF_CONFIG_DIR=$WORK/config2
+exec flamconf init registry
+exec flamconf install --file machine.yaml
+! stdout 'Name|email'
+cmp home2/.gitconfig want/gitconfig
+exists home2/.jjconfig.toml
+
+# Dropping jj from the file, --prune uninstalls it.
+cp want/git-only.yaml machine.yaml
+exec flamconf install --file machine.yaml --prune --dry-run
+stdout 'so --prune would uninstall them'
+exists home2/.jjconfig.toml
+exec flamconf install --file machine.yaml --prune
+! exists home2/.jjconfig.toml
+cmp home2/.gitconfig want/gitconfig
+
+-- registry/registry.yaml --
+name: e2e
+variables:
+  email:
+    prompt: Your email
+-- registry/git/module.yaml --
+name: git
+uses: [email]
+variables:
+  name: {prompt: Name, default: Ada}
+files:
+  - src: gitconfig.tmpl
+    dest: ~/.gitconfig
+-- registry/git/gitconfig.tmpl --
+{{ .Vars.name }} <{{ .Vars.email }}>
+-- registry/jj/module.yaml --
+name: jj
+uses: [email]
+files:
+  - src: config.toml.tmpl
+    dest: ~/.jjconfig.toml
+-- registry/jj/config.toml.tmpl --
+email = {{ .Vars.email }}
+-- want/machine.yaml --
+vars:
+  email: me@example.com
+modules:
+  git:
+    vars:
+      name: Grace
+  jj:
+-- want/git-only.yaml --
+vars:
+  email: me@example.com
+modules:
+  git:
+    vars:
+      name: Grace
+-- want/gitconfig --
+Grace <me@example.com>

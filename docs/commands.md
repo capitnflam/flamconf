@@ -7,6 +7,7 @@ flamconf layer list | remove       list the layers, or remove one
 flamconf list                      list the registry's modules
 flamconf show <module>             show a module's files, variables and commands
 flamconf install [module...]       install modules, or bring installed ones up to date
+flamconf export                    write an install file that sets up another machine like this one
 flamconf adopt <path>...           move existing files into the registry and install them back
 flamconf edit <module>             edit a module's files in your editor, then install it again
 flamconf save [module...]          copy changes made to installed files back into the registry
@@ -233,6 +234,7 @@ flamconf install --ask git.email                   # ask a saved answer again
 flamconf install --file machine.yaml               # the modules and answers in a file
 flamconf install -f machine.yaml --profile work    # with the file's work profile
 flamconf install -f machine.yaml -p work,server    # with both, server's answers winning
+flamconf install -f machine.yaml --prune           # and uninstall the modules the file dropped
 flamconf install --dry-run                         # what installing again would change
 flamconf install                                   # bring installed modules up to date
 ```
@@ -280,6 +282,7 @@ warns (see [Windows and the copy fallback](files.md#windows-and-the-copy-fallbac
 | `--set module.variable=value` | Give or change a variable's answer without being asked. Repeat it for several. The module must be one being installed. For a [shared variable](registry.md#shared-variables), leave out the module: `--set email=me@example.com`. |
 | `-f`, `--file <file>` | Install the modules listed in this [install file](#install-files), with its answers. Modules named on the command line are installed too. |
 | `-p`, `--profile <name>[,<name>...]` | Use these [profiles](#profiles) of the `--file`, in this order, instead of the ones matching this machine's hostname. Comma-separated, or repeat the flag. |
+| `--prune` | With `--file`: after installing, [uninstall](#uninstall) the installed modules that the file (with the profiles used) no longer lists, nor any module it lists requires. With `--dry-run`, lists what would be removed. |
 | `--backup` | Move files in the way into flamconf's [backups](files.md#backups) instead of stopping. |
 | `-n`, `--dry-run` | Show what would change, without changing anything. |
 
@@ -384,6 +387,43 @@ answer different variables, combine without a fuss.
 
 Each profile must list at least one module or shared `vars` answer, and
 `hosts` is optional, for profiles you only pick by name.
+
+`flamconf export` writes an install file from what is installed on a machine.
+A module you remove from the file stays installed until you run install with
+`--prune`, which uninstalls it, so the machine matches the file.
+
+## `export`
+
+```sh
+flamconf export > machine.yaml
+flamconf export -o machine.yaml --all
+```
+
+Prints an [install file](#install-files) listing the modules installed on
+this machine and their answers, including the answers to shared variables.
+Run `flamconf install --file machine.yaml` with it on another machine to set
+it up the same way, or keep it in your registry.
+
+```console
+$ flamconf export
+vars:
+  editor: vim
+modules:
+  git:
+    vars:
+      email: me@example.com
+  zsh:
+```
+
+Answers equal to the variable's default on this machine are left out, so the
+other machine gets its own defaults, such as a default built from its
+hostname. Secrets are never written: they aren't answers, and each machine
+looks them up itself.
+
+| Flag | Meaning |
+| --- | --- |
+| `-o`, `--output <file>` | Write the install file here instead of printing it. |
+| `--all` | Keep answers equal to the variable's default. |
 
 ## `adopt`
 
