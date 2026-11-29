@@ -177,7 +177,8 @@ func TestInstallErrors(t *testing.T) {
 	}{
 		{[]string{"install"}, "nothing installed yet"},
 		{[]string{"install", "emacs"}, `no module "emacs"`},
-		{[]string{"install", "git", "--set", "email=x"}, "expected module.variable=value"},
+		{[]string{"install", "git", "--set", "email=x"}, "no module being installed uses a shared variable"},
+		{[]string{"install", "git", "--set", "=x"}, "expected module.variable=value"},
 		{[]string{"install", "git", "--set", "nvim.x=1"}, "nvim is not being installed"},
 		{[]string{"install", "git", "--set", "git.mail=x"}, `no variable "mail"`},
 		{[]string{"install", "git"}, "pass --set git.email=VALUE"},

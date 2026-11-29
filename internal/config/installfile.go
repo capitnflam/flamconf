@@ -35,6 +35,9 @@ import (
 //	        vars:
 //	          email: me@work.example.com
 type InstallFile struct {
+	// Vars answers the registry's shared variables, which modules list in
+	// uses.
+	Vars map[string]any `yaml:"vars"`
 	// Modules maps a module name to its answers. A module with nothing to
 	// answer can be listed with an empty value. Every machine gets them.
 	Modules map[string]ModuleConfig `yaml:"modules"`
@@ -47,6 +50,8 @@ type Profile struct {
 	// Hosts are hostname patterns (`*` and `?` wildcards, any case) that pick
 	// this profile when no profile is named.
 	Hosts []string `yaml:"hosts"`
+	// Vars answers shared variables, replacing the top-level answers.
+	Vars map[string]any `yaml:"vars"`
 	// Modules are installed along with the file's top-level modules. An
 	// answer here replaces the top-level answer to the same variable.
 	Modules map[string]ModuleConfig `yaml:"modules"`
@@ -59,6 +64,9 @@ type Selection struct {
 	Profiles []UsedProfile
 	// Modules are the top-level modules merged with the profiles'.
 	Modules map[string]ModuleConfig
+	// Vars are the answers to shared variables, the profiles' on top of
+	// the top-level ones.
+	Vars map[string]any
 }
 
 // UsedProfile is a profile a selection applied.
@@ -116,6 +124,15 @@ func (f *InstallFile) Select(profiles []string, hostname string) (*Selection, er
 		}
 	}
 
+	sel.Vars = copyVars(f.Vars)
+	for _, p := range sel.Profiles {
+		for k, v := range f.Profiles[p.Name].Vars {
+			if sel.Vars == nil {
+				sel.Vars = map[string]any{}
+			}
+			sel.Vars[k] = v
+		}
+	}
 	sel.Modules = map[string]ModuleConfig{}
 	for name, mc := range f.Modules {
 		sel.Modules[name] = ModuleConfig{Vars: copyVars(mc.Vars)}
@@ -150,6 +167,18 @@ func (f *InstallFile) checkConflicts(used []UsedProfile, hostname string) error 
 	}
 	answers := map[string]answer{} // by module.variable
 	for _, p := range used {
+		vars := f.Profiles[p.Name].Vars
+		for _, v := range sortedKeys(vars) {
+			prev, ok := answers[v]
+			if !ok {
+				answers[v] = answer{p.Name, vars[v]}
+				continue
+			}
+			if fmt.Sprint(prev.value) != fmt.Sprint(vars[v]) {
+				return fmt.Errorf("host %q matches profiles %s and %s, which answer %s differently; pick their order with --profile %s,%s (the last one wins)",
+					hostname, prev.profile, p.Name, v, prev.profile, p.Name)
+			}
+		}
 		mods := f.Profiles[p.Name].Modules
 		for _, mod := range sortedKeys(mods) {
 			for _, v := range sortedKeys(mods[mod].Vars) {
@@ -211,10 +240,16 @@ func LoadInstallFile(file string) (*InstallFile, error) {
 	if err := checkModules(f.Modules, ""); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
+	if err := checkVars(f.Vars, ""); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
 	for _, name := range f.ProfileNames() {
 		p := f.Profiles[name]
-		if len(p.Modules) == 0 {
-			return nil, fmt.Errorf("%s: profile %s lists no modules", file, name)
+		if len(p.Modules) == 0 && len(p.Vars) == 0 {
+			return nil, fmt.Errorf("%s: profile %s lists no modules or vars", file, name)
+		}
+		if err := checkVars(p.Vars, "profile "+name+": "); err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
 		}
 		for _, h := range p.Hosts {
 			if _, err := path.Match(strings.ToLower(h), ""); err != nil || h == "" {
@@ -231,14 +266,25 @@ func LoadInstallFile(file string) (*InstallFile, error) {
 // checkModules makes sure each answer is a single value.
 func checkModules(mods map[string]ModuleConfig, where string) error {
 	for _, mod := range sortedKeys(mods) {
-		vars := mods[mod].Vars
-		for _, n := range sortedKeys(vars) {
-			switch vars[n].(type) {
-			case map[string]any, []any:
-				return fmt.Errorf("%s%s variable %q must be a single value, not a list or map", where, mod, n)
-			case nil:
-				return fmt.Errorf("%s%s variable %q has no value; leave it out to be asked", where, mod, n)
-			}
+		if err := checkVars(mods[mod].Vars, where+mod+" "); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkVars makes sure each answer is a single value. where prefixes the
+// error, such as "profile work: git ".
+func checkVars(vars map[string]any, where string) error {
+	if where == "" || strings.HasSuffix(where, ": ") {
+		where += "shared "
+	}
+	for _, n := range sortedKeys(vars) {
+		switch vars[n].(type) {
+		case map[string]any, []any:
+			return fmt.Errorf("%svariable %q must be a single value, not a list or map", where, n)
+		case nil:
+			return fmt.Errorf("%svariable %q has no value; leave it out to be asked", where, n)
 		}
 	}
 	return nil

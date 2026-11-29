@@ -3,10 +3,7 @@ description: Zsh shell config
 platforms: [linux, darwin]
 requires: [git]
 tools: [zsh]             # programs these files are for; `flamconf doctor` checks they are on PATH
-variables:
-  editor:
-    prompt: Default editor
-    default: nvim
+uses: [editor]           # a shared variable from registry.yaml, read as {{ .Vars.editor }}
 files:
   - src: zshrc.tmpl     # one file, rendered, then linked to the rendered copy
     dest: ~/.zshrc

@@ -139,6 +139,8 @@ layers:             # added by `flamconf layer add`, lowest first
   - name: personal
     source: /home/you/dotfiles
     path: /home/you/dotfiles
+vars:               # answers to the registry's shared variables
+  editor: nvim
 modules:
   git:
     vars:

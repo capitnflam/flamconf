@@ -29,6 +29,9 @@ type Config struct {
 	// added by `flamconf layer add`. A module in a higher layer replaces the
 	// module of the same name below it.
 	Layers []RegistryRef `yaml:"layers,omitempty"`
+	// Vars holds the answers to the registry's shared variables, which
+	// modules list in uses, so each is asked once per machine.
+	Vars map[string]any `yaml:"vars,omitempty"`
 	// Modules are the modules installed on this machine, by name.
 	Modules map[string]ModuleConfig `yaml:"modules,omitempty"`
 	// Secrets says where this machine's secrets come from, besides the
