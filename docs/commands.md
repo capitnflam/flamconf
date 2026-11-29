@@ -94,6 +94,8 @@ yourself to use it on other machines. `--new` can't be combined with
 
 ## `layer`
 
+*Added in [v0.2.0](changelog.md#v020).*
+
 ```sh
 flamconf layer add ~/dotfiles
 flamconf layer add https://github.com/you/dotfiles --branch laptop
@@ -513,6 +515,8 @@ in place: if it is a git repository, commit and push the changes yourself.
 | `-n`, `--dry-run` | Show what would be saved, without changing anything. |
 
 ## `watch`
+
+*Added in [v0.2.0](changelog.md#v020).*
 
 ```console
 $ flamconf watch

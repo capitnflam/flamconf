@@ -110,6 +110,7 @@ The documentation is published at
   the `status` states.
 - [How files are installed](docs/files.md): tracking, files in the way, the
   Windows copy fallback, and where flamconf keeps its files.
+- [Changelog](docs/changelog.md): what changed in each release.
 - [`examples/registry`](examples/registry): a registry using every feature.
 
 ## Development

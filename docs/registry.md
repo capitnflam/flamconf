@@ -500,6 +500,8 @@ out.
 
 ## Layering registries
 
+*Added in [v0.2.0](changelog.md#v020).*
+
 Several registries can be stacked as **layers**, for example a personal
 registry on top of a shared team one. The registry set by `flamconf init` is
 the base, and `flamconf layer add` puts more on top of it, each a local
