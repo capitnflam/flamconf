@@ -33,6 +33,28 @@ takes:
 
 A command that fails prints `error: ...` and exits with status 1.
 
+### JSON output
+
+`list`, `status` and `doctor` take `--json` to print their result as JSON,
+for scripts and editor integrations. Only the JSON goes to standard output;
+errors and warnings go to standard error. New fields may be added, but
+existing ones keep their names and meaning.
+
+- `list`: `{"os", "modules": [{"name", "description", "platforms", "supported", "layer", "overrides"}]}`.
+  `platforms` is empty for a module on every platform, `supported` is for
+  the `--os` platform, and `layer` and `overrides` are set with layers.
+- `status`: `{"modules": [{"name", "error", "files": [{"dest", "state", "install", "fallback", "template", "detail"}]}], "files", "attention", "unchecked"}`.
+  `dest` is the full path, `state` is a [state](#status) with dashes
+  (`in-sync`, `out-of-date`, `in-the-way`, ...), `install` is `link`, `copy`
+  or `once`, and `error` says why a module can't be checked.
+- `doctor`: `{"general": [finding], "modules": [{"name", "findings": [finding]}], "problems", "warnings"}`,
+  where a finding is `{"severity", "path", "message", "fix", "commands"}`
+  and `severity` is `problem` or `warning`.
+
+```sh
+flamconf status --json | jq -r '.modules[].files[] | select(.state != "in-sync") | .dest'
+```
+
 Commands that change your files or flamconf's records of them (`install`,
 `update`, `edit`, `adopt`, `save`, `uninstall`, `restore`, `init`, `layer`,
 and each round of `watch`) run one at a time. If another one is running, such
@@ -166,6 +188,7 @@ layers it overrides; `show` says the same in a `Layer:` line.
 | Flag | Meaning |
 | --- | --- |
 | `--os <platform>` | List as seen on `linux`, `darwin` or `windows`. |
+| `--json` | Print the modules as [JSON](#json-output). |
 
 ## `show`
 
@@ -639,6 +662,10 @@ Templates are checked with the answers saved for this machine. A module with
 a variable that has no saved answer and no default can't be checked until you
 install it, and is reported as such.
 
+| Flag | Meaning |
+| --- | --- |
+| `--json` | Print the files and their states as [JSON](#json-output). |
+
 ## `diff`
 
 ```console
@@ -694,6 +721,10 @@ fixing, with what to do about each:
 
 It changes nothing. It exits with status 1 when it finds a problem, so it can
 run in scripts; warnings alone don't fail it.
+
+| Flag | Meaning |
+| --- | --- |
+| `--json` | Print the findings as [JSON](#json-output). It still exits with status 1 on a problem. |
 
 ## `lint`
 

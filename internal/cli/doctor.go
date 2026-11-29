@@ -18,7 +18,8 @@ import (
 var lookPath doctor.LookPath = exec.LookPath
 
 func newDoctorCmd(opts *rootOptions) *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	cmd := &cobra.Command{
 		Use:   "doctor [module...]",
 		Short: "Find problems with the installed modules",
 		Long: `Check the installed modules (or the modules named) and report what needs
@@ -40,23 +41,30 @@ alone don't fail.`,
 			out := cmd.OutOrStdout()
 			reports, home, err := checkModules(cmd, opts, args)
 			if errors.Is(err, errNothingInstalled) {
-				fmt.Fprintln(cmd.OutOrStdout(), nothingInstalledNote)
-				return nil
+				if !asJSON {
+					fmt.Fprintln(cmd.OutOrStdout(), nothingInstalledNote)
+					return nil
+				}
+				err = nil // JSON with no modules
 			}
 			if err != nil {
 				return err
 			}
-			var all []doctor.Finding
+			var all, general []doctor.Finding
 			facts, err := render.MachineFacts(runtime.GOOS)
 			if err != nil {
 				return err
 			}
 			if renderedDir, err := config.RenderedDir(); err == nil {
 				if why := symlinksWork(renderedDir, runtime.GOOS); why != nil {
-					fmt.Fprintf(out, "warning: %v\n  Files that should be links are installed as copies.\n\n", why)
-					all = append(all, doctor.Finding{Severity: doctor.Warning, Message: why.Error()})
+					if !asJSON {
+						fmt.Fprintf(out, "warning: %v\n  Files that should be links are installed as copies.\n\n", why)
+					}
+					general = append(general, doctor.Finding{Severity: doctor.Warning, Message: why.Error()})
 				}
 			}
+			all = append(all, general...)
+			var modules []jsonFindings
 			for _, r := range reports {
 				var fs []doctor.Finding
 				var gone goneError
@@ -70,10 +78,29 @@ alone don't fail.`,
 				if r.module != nil && r.module.SupportsOS(runtime.GOOS) {
 					fs = append(fs, doctor.Tools(r.module, runtime.GOOS, distros(facts), lookPath)...)
 				}
-				printFindings(out, r.name, fs, home)
+				if asJSON {
+					modules = append(modules, jsonFindings{Name: r.name, Findings: findingsJSON(fs)})
+				} else {
+					printFindings(out, r.name, fs, home)
+				}
 				all = append(all, fs...)
 			}
 			problems, warnings := doctor.Count(all)
+			if asJSON {
+				if modules == nil {
+					modules = []jsonFindings{}
+				}
+				err := writeJSON(out, struct {
+					General  []jsonFinding  `json:"general"`
+					Modules  []jsonFindings `json:"modules"`
+					Problems int            `json:"problems"`
+					Warnings int            `json:"warnings"`
+				}{findingsJSON(general), modules, problems, warnings})
+				if err == nil && problems > 0 {
+					err = fmt.Errorf("found %s", count(problems, "problem", "problems"))
+				}
+				return err
+			}
 			fmt.Fprintln(out)
 			switch {
 			case problems == 0 && warnings == 0:
@@ -90,6 +117,8 @@ alone don't fail.`,
 			return nil
 		},
 	}
+	addJSONFlag(cmd, &asJSON)
+	return cmd
 }
 
 func printFindings(w io.Writer, module string, fs []doctor.Finding, home string) {
