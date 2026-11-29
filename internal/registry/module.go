@@ -96,10 +96,22 @@ type Module struct {
 	Commands []Command `yaml:"commands"`
 }
 
-// Variable is a value a module's templates need, asked of the user on first install.
+// Variable is a value a module's templates need, asked of the user on first
+// install. See variable.go for its types and checks.
 type Variable struct {
-	Prompt  string `yaml:"prompt"`
-	Default any    `yaml:"default"`
+	Prompt string `yaml:"prompt"`
+	// Type is VarString (the default), VarBool or VarInt. Answers are
+	// converted to it, so templates get a real bool or int.
+	Type string `yaml:"type"`
+	// Choices, if set, are the only answers allowed.
+	Choices []any `yaml:"choices"`
+	// Pattern, if set, is a regular expression a string answer must match
+	// as a whole.
+	Pattern string `yaml:"pattern"`
+	// Default is used when the answer is empty: a value, a template using
+	// the machine's facts and env (a string holding "{{"), or a map of
+	// either by platform.
+	Default any `yaml:"default"`
 }
 
 // File maps a source inside the module folder to a destination on the machine.
@@ -391,10 +403,8 @@ func (m *Module) validate() []string {
 			p = append(p, "module cannot require itself")
 		}
 	}
-	for name, v := range m.Variables {
-		if v.Prompt == "" {
-			p = append(p, fmt.Sprintf("variables.%s: prompt is required", name))
-		}
+	for _, name := range sortedNames(m.Variables) {
+		p = append(p, m.Variables[name].validate("variables."+name)...)
 	}
 	if len(m.Files) == 0 {
 		p = append(p, "files: at least one file is required")

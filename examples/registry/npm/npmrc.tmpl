@@ -1,2 +1,6 @@
 init-author-name={{ .User }}
+registry={{ .Vars.registry }}
+{{- if .Vars.exact }}
+save-exact=true
+{{- end }}
 //registry.npmjs.org/:_authToken={{ secret "npm.token" }}
