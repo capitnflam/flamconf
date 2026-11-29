@@ -177,6 +177,7 @@ Tools: zsh
 
 Shared variables (asked once for every module that uses them):
   editor: Default editor (default: nvim)
+      saved on this machine: vim
 
 Files on linux/amd64:
   zshrc.tmpl -> ~/.zshrc [template, linked]
@@ -189,7 +190,8 @@ Suggested commands (flamconf does not run these):
 ```
 
 Shows a module: what it requires, its tools, its variables and the
-[shared variables](registry.md#shared-variables) it uses, with their defaults, each file with where it goes and how it is installed, and its
+[shared variables](registry.md#shared-variables) it uses, with what answers
+they take, their defaults and the answers saved on this machine, each file with where it goes and how it is installed, and its
 suggested commands, all for this platform and CPU architecture. A file
 limited by [`when`](registry.md#conditions) is shown with its rules, and only
 where they match.
@@ -204,6 +206,7 @@ where they match.
 ```sh
 flamconf install zsh nvim                          # install modules
 flamconf install git --set git.email=me@example.com
+flamconf install --ask git.email                   # ask a saved answer again
 flamconf install --file machine.yaml               # the modules and answers in a file
 flamconf install -f machine.yaml --profile work    # with the file's work profile
 flamconf install -f machine.yaml -p work,server    # with both, server's answers winning
@@ -221,6 +224,7 @@ its files are left as they are until you run `flamconf uninstall` on it;
 The first time a module is installed, flamconf asks for each of its
 [variables](registry.md#variables) (an empty answer takes the default) and
 saves the answers in the machine config, so they are asked only once.
+`--set` changes an answer, and `--ask` asks it again.
 
 Before changing anything, flamconf checks every destination; if a file it
 didn't create is in the way, nothing is installed (see
@@ -249,6 +253,7 @@ warns (see [Windows and the copy fallback](files.md#windows-and-the-copy-fallbac
 
 | Flag | Meaning |
 | --- | --- |
+| `--ask <variable>[,...]` | Ask these variables again, ignoring the answers saved on this machine: `module.variable`, a module's name for all of its own variables, or a [shared variable](registry.md#shared-variables)'s name. Comma-separated, or repeat the flag. `flamconf show <module>` lists the saved answers. |
 | `--set module.variable=value` | Give or change a variable's answer without being asked. Repeat it for several. The module must be one being installed. For a [shared variable](registry.md#shared-variables), leave out the module: `--set email=me@example.com`. |
 | `-f`, `--file <file>` | Install the modules listed in this [install file](#install-files), with its answers. Modules named on the command line are installed too. |
 | `-p`, `--profile <name>[,<name>...]` | Use these [profiles](#profiles) of the `--file`, in this order, instead of the ones matching this machine's hostname. Comma-separated, or repeat the flag. |
@@ -678,7 +683,8 @@ is installed, and it doesn't need a machine config. It reports:
 - everything that makes the registry invalid, as every command would (when
   the registry is invalid, that is all it reports, as the rest can't be
   checked yet);
-- templates, and `dest` values, that don't parse;
+- templates, `dest` values and template [defaults](registry.md#variables)
+  that don't parse;
 - templates and `dest` values that use a variable the module doesn't declare
   (`{{ .Vars.edtor }}`), or a field templates don't have (`{{ .Hostnme }}`);
 - [variables](registry.md#variables) that no template or `dest` uses

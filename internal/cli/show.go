@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/registry"
 )
 
@@ -35,7 +37,13 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			printModule(cmd.OutOrStdout(), m, len(reg.Layers) > 1, goos, goarch)
+			cfg, err := config.Load()
+			if errors.Is(err, config.ErrNotInitialized) {
+				cfg = &config.Config{} // --registry on a machine without init
+			} else if err != nil {
+				return err
+			}
+			printModule(cmd.OutOrStdout(), m, cfg, len(reg.Layers) > 1, goos, goarch)
 			return nil
 		},
 	}
@@ -45,7 +53,8 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 	return cmd
 }
 
-func printModule(w io.Writer, m *registry.Module, layered bool, goos, goarch string) {
+// printModule describes m, with this machine's saved answers from cfg.
+func printModule(w io.Writer, m *registry.Module, cfg *config.Config, layered bool, goos, goarch string) {
 	fmt.Fprintf(w, "%s", m.Name)
 	if m.Description != "" {
 		fmt.Fprintf(w, ": %s", m.Description)
@@ -83,24 +92,14 @@ func printModule(w io.Writer, m *registry.Module, layered bool, goos, goarch str
 		}
 		sort.Strings(names)
 		for _, n := range names {
-			v := m.Variables[n]
-			line := fmt.Sprintf("  %s: %s", n, v.Prompt)
-			if v.Default != nil {
-				line += fmt.Sprintf(" (default: %v)", v.Default)
-			}
-			fmt.Fprintln(w, line)
+			fmt.Fprintln(w, describeVar(n, m.Variables[n], goos, cfg.Modules[m.Name].Vars))
 		}
 	}
 
 	if len(m.Uses) > 0 {
 		fmt.Fprintln(w, "\nShared variables (asked once for every module that uses them):")
 		for _, n := range m.Uses {
-			v := m.Shared[n]
-			line := fmt.Sprintf("  %s: %s", n, v.Prompt)
-			if v.Default != nil {
-				line += fmt.Sprintf(" (default: %v)", v.Default)
-			}
-			fmt.Fprintln(w, line)
+			fmt.Fprintln(w, describeVar(n, m.Shared[n], goos, cfg.Vars))
 		}
 	}
 
@@ -164,4 +163,31 @@ func suggestedCommands(m *registry.Module, goos string) []string {
 		cmds = append(cmds, line)
 	}
 	return cmds
+}
+
+// describeVar is show's lines about a variable: its prompt, what answers it
+// takes, its default on goos, and its answer saved on this machine.
+func describeVar(name string, v registry.Variable, goos string, saved map[string]any) string {
+	line := fmt.Sprintf("  %s: %s", name, v.Prompt)
+	var notes []string
+	switch {
+	case len(v.Choices) > 0:
+		notes = append(notes, "one of "+v.ChoiceList())
+	case v.EffectiveType() == registry.VarBool:
+		notes = append(notes, "yes or no")
+	case v.EffectiveType() == registry.VarInt:
+		notes = append(notes, "a whole number")
+	case v.Pattern != "":
+		notes = append(notes, "matching "+v.Pattern)
+	}
+	if d, ok := v.DefaultFor(goos); ok {
+		notes = append(notes, fmt.Sprintf("default: %v", d))
+	}
+	if len(notes) > 0 {
+		line += " (" + strings.Join(notes, "; ") + ")"
+	}
+	if a, ok := saved[name]; ok {
+		line += fmt.Sprintf("\n      saved on this machine: %v", a)
+	}
+	return line
 }

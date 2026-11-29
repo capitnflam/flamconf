@@ -1,0 +1,30 @@
+# show lists this machine's saved answers, and install --ask asks one again.
+
+exec flamconf --registry registry install app --set app.color=blue
+grep 'color=blue' home/.app.conf
+
+exec flamconf --registry registry show app
+stdout 'saved on this machine: blue'
+
+stdin answer
+exec flamconf --registry registry install --ask app.color
+stdout 'Color \(app.color\)'
+grep 'color=green' home/.app.conf
+
+exec flamconf --registry registry show app
+stdout 'saved on this machine: green'
+
+-- answer --
+green
+-- registry/registry.yaml --
+name: e2e
+-- registry/app/module.yaml --
+name: app
+variables:
+  color: {prompt: Color}
+files:
+  - src: app.conf.tmpl
+    dest: ~/.app.conf
+    install: copy
+-- registry/app/app.conf.tmpl --
+color={{ .Vars.color }}

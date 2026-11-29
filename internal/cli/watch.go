@@ -176,9 +176,9 @@ func (w *watcher) install() error {
 	lookup := secretLookup(cfg, w.in, w.errOut)
 	var inputs []install.Module
 	newCfg := map[string]config.ModuleConfig{}
-	shared := &install.Shared{Saved: cfg.Vars}
+	shared := &install.Shared{Facts: facts, Saved: cfg.Vars}
 	for _, m := range mods {
-		vars, err := install.ResolveVars(m, cfg.Modules[m.Name].Vars, nil, nil, nil)
+		vars, err := install.ResolveVars(m, facts, cfg.Modules[m.Name].Vars, nil, nil, nil)
 		if err != nil {
 			return fmt.Errorf("%w to `flamconf install`", err)
 		}
