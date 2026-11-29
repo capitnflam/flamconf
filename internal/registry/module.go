@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -243,7 +244,51 @@ func (f File) EffectiveInstall() string {
 // prints it; it never runs it.
 type Command struct {
 	Description string `yaml:"description"`
-	Run         PerOS  `yaml:"run"`
+	// Run is the command, the same everywhere or by platform. On Linux, a
+	// key can also name a distribution, as linux/arch or linux/debian.
+	Run PerOS `yaml:"run"`
+}
+
+// RunFor returns the command for goos. On Linux, distros are the machine's
+// distribution and those it is like (os-release ID, then ID_LIKE): the
+// first with a linux/<distro> key wins, then plain linux.
+func (c Command) RunFor(goos string, distros []string) (string, bool) {
+	if c.Run.ByOS != nil && goos == "linux" {
+		for _, d := range distros {
+			if d == "" {
+				continue
+			}
+			if run, ok := c.Run.ByOS["linux/"+d]; ok && run != "" {
+				return run, true
+			}
+		}
+	}
+	return c.Run.For(goos)
+}
+
+var distroRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+// validateRun checks a command's run map, which takes linux/<distro> keys
+// besides platforms.
+func validateRun(v PerOS, where string) []string {
+	keys := make([]string, 0, len(v.ByOS))
+	for k := range v.ByOS {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var p []string
+	for _, k := range keys {
+		if d, ok := strings.CutPrefix(k, "linux/"); ok {
+			if !distroRe.MatchString(d) {
+				p = append(p, fmt.Sprintf("%s: %q: a distribution is named as in /etc/os-release, such as linux/debian", where, k))
+			}
+			continue
+		}
+		if !IsPlatform(k) {
+			p = append(p, fmt.Sprintf("%s: unknown platform %q (expected one of %s, or linux/<distribution>)", where, k, strings.Join(Platforms, ", ")))
+		}
+	}
+	return p
 }
 
 // ToolsFor returns the programs the module expects on goos.
@@ -380,7 +425,7 @@ func (m *Module) validate() []string {
 		if c.Run.IsZero() {
 			p = append(p, where+": run is required")
 		}
-		p = append(p, c.Run.validate(where+".run")...)
+		p = append(p, validateRun(c.Run, where+".run")...)
 	}
 	return p
 }

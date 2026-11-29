@@ -265,7 +265,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
 
 	var lines []string
 	for _, m := range mods {
-		for _, c := range suggestedCommands(m, goos) {
+		for _, c := range suggestedCommands(m, goos, distros(facts)) {
 			lines = append(lines, fmt.Sprintf("  [%s]%s", m.Name, c[1:]))
 		}
 	}
