@@ -200,6 +200,7 @@ files:
 | `mode` | `managed` (default), `once` | Who owns the file. See [Once-only files](#once-only-files). |
 | `install` | `link` (default), `copy` | How a managed file is installed. See [Links and copies](#links-and-copies). |
 | `when` | `os` and `arch` rules | Install the entry only on matching machines. See [Conditions](#conditions). |
+| `ignore` | list of patterns | For a folder tree: files and folders to leave out of it. See [Single files and folder trees](#single-files-and-folder-trees). |
 
 Two entries, in the same module or in different ones, can't install to the
 same destination on the same machine. Entries whose [conditions](#conditions)
@@ -218,6 +219,36 @@ the folder itself, so files an app writes next to yours stay out of the
 registry. Templates inside a tree are installed without their `.tmpl` suffix
 (`zsh.d/ls.zsh.tmpl` becomes `~/.config/zsh/ls.zsh`). Symlinks inside the
 registry are followed, and anything that isn't a regular file is skipped.
+
+Some files in a tree are never installed: what the OS, editors and git leave
+next to real files, wherever they are in the tree.
+
+| Left out | Left by |
+| --- | --- |
+| `.DS_Store`, `._*` | macOS Finder |
+| `Thumbs.db`, `desktop.ini` | Windows Explorer |
+| `*.swp`, `*.swo`, `*~`, `.#*`, `#*#` | editors (swap, backup and lock files) |
+| `.git` | git (a submodule's `.git` file, or a repository inside the tree) |
+
+To leave out more, list patterns under `ignore`, such as notes kept for the
+registry:
+
+```yaml
+files:
+  - src: nvim/
+    dest: ~/.config/nvim
+    ignore:
+      - README.md        # a name: any file or folder with it, anywhere in the tree
+      - "*.bak"          # * and ? match any characters, or one
+      - spell/*.add      # a path from the tree's root
+```
+
+A pattern without a `/` matches the name of any file or folder in the tree;
+one with a `/` matches the path from the tree's root. Patterns name the files
+in the registry, so a template is `*.tmpl`. `ignore` only applies to a tree,
+and `watch` doesn't react to changes to these files. A file that was
+installed before it was ignored is removed on the next `install`, like a file
+the module no longer lists.
 
 A symlink in the registry, as a `src` or inside a tree, may point to another
 file of the same registry (or layer), such as one shared by two modules, but

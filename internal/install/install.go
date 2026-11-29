@@ -249,27 +249,7 @@ func expand(m Module, opts Options) ([]item, error) {
 			items = append(items, it)
 			continue
 		}
-		err = filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				return nil
-			}
-			info, err := os.Stat(path) // follows links inside the registry
-			if err != nil {
-				return err
-			}
-			if !info.Mode().IsRegular() {
-				return nil
-			}
-			if err := m.CheckInside(path); err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(src, path)
-			if err != nil {
-				return err
-			}
+		err = m.WalkTree(f, src, func(path, rel string, info fs.FileInfo) error {
 			it := base
 			it.src, it.perm = path, info.Mode().Perm()
 			it.template = render.IsTemplate(path)
