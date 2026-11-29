@@ -298,7 +298,17 @@ func TestCopies(t *testing.T) {
 	e.install("demo")
 	dest := e.path(".copied.conf")
 
-	// The registry changes: the copy is updated.
+	// The registry changes: the copy is updated in place, also while another
+	// program has it open (which, on Windows, stops it being removed).
+	before, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := os.Open(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
 	writeFiles(t, e.reg, map[string]string{"demo/copied.conf": "copied v2\n"})
 	if k := kinds(e.install("demo"))[dest]; k != Update {
 		t.Errorf("kind = %v, want Update", k)
@@ -306,6 +316,10 @@ func TestCopies(t *testing.T) {
 	if got, _ := os.ReadFile(dest); string(got) != "copied v2\n" {
 		t.Errorf("content = %q", got)
 	}
+	if after, err := os.Stat(dest); err != nil || !os.SameFile(before, after) {
+		t.Errorf("the copy should be written in place: %v", err)
+	}
+	reader.Close()
 
 	// The user edits the copy: flamconf won't overwrite it.
 	writeFiles(t, e.home, map[string]string{".copied.conf": "edited\n"})
@@ -328,6 +342,9 @@ func TestSwitchInstallMethod(t *testing.T) {
 	}
 	if fi, _ := os.Lstat(dest); fi.Mode()&os.ModeSymlink != 0 {
 		t.Error("should now be a copy")
+	}
+	if got, err := os.ReadFile(filepath.Join(e.reg, "demo", "plain.conf")); err != nil || string(got) != "plain\n" {
+		t.Errorf("the registry file should be untouched: %q, %v", got, err)
 	}
 
 	writeFiles(t, e.reg, map[string]string{"demo/module.yaml": demoModule})
