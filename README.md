@@ -110,6 +110,8 @@ The documentation is published at
   the `status` states.
 - [How files are installed](docs/files.md): tracking, files in the way, the
   Windows copy fallback, and where flamconf keeps its files.
+- [Troubleshooting](docs/troubleshooting.md): fixing common problems, and
+  moving from Stow, chezmoi, yadm or a bare git repository.
 - [`examples/registry`](examples/registry): a registry using every feature.
 
 ## Development
