@@ -234,3 +234,22 @@ func TestLintSharedVariables(t *testing.T) {
 		t.Errorf("a shared variable the module uses counts as declared:\n%s", got)
 	}
 }
+
+func TestLintTemplateDefaults(t *testing.T) {
+	root := writeFiles(t, map[string]string{
+		"registry.yaml": "name: r\n",
+		"a/module.yaml": "name: a\nvariables:\n  email: {prompt: E, default: '{{ env \"EMAIL\" }}'}\n  host: {prompt: H, default: {linux: '{{ .Hostnme }}'}}\nfiles:\n  - src: f.tmpl\n    dest: ~/f\n",
+		"a/f.tmpl":      "{{ .Vars.email }}{{ .Vars.host }}\n",
+	})
+	groups, err := Lint(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(lines(groups), "\n")
+	if !strings.Contains(got, "variables.host.default: uses .Hostnme") {
+		t.Errorf("findings:\n%s", got)
+	}
+	if strings.Contains(got, "variables.email.default") {
+		t.Errorf("env in a default is fine:\n%s", got)
+	}
+}

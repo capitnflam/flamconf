@@ -244,11 +244,11 @@ func planAdopt(cmd *cobra.Command, opts *rootOptions, module string, cfg *config
 	}
 	ap := &adoptPlan{}
 	ask := prompter(cmd.InOrStdin(), cmd.OutOrStdout())
-	ap.vars, err = install.ResolveVars(m, cfg.Modules[module].Vars, nil, nil, ask)
+	ap.vars, err = install.ResolveVars(m, facts, cfg.Modules[module].Vars, nil, nil, ask)
 	if err != nil {
 		return nil, err
 	}
-	shared := &install.Shared{Saved: cfg.Vars, Ask: ask}
+	shared := &install.Shared{Facts: facts, Saved: cfg.Vars, Ask: ask}
 	if ap.shared, err = shared.For(m); err != nil {
 		return nil, err
 	}

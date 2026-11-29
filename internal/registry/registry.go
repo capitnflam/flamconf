@@ -204,9 +204,9 @@ func loadLayer(root string) (*Registry, []string, error) {
 	if strings.TrimSpace(reg.Name) == "" {
 		problems = append(problems, fmt.Sprintf("%s: name is required", ManifestFile))
 	}
-	for name, v := range reg.Variables {
-		if v.Prompt == "" {
-			problems = append(problems, fmt.Sprintf("%s: variables.%s: prompt is required", ManifestFile, name))
+	for _, name := range sortedNames(reg.Variables) {
+		for _, p := range reg.Variables[name].validate("variables." + name) {
+			problems = append(problems, ManifestFile+": "+p)
 		}
 	}
 

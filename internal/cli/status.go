@@ -119,11 +119,11 @@ func checkModule(reg *registry.Registry, name string, cfg *config.Config, st *co
 	if !m.SupportsOS(iopts.GOOS) {
 		return m, nil, fmt.Errorf("not for %s", iopts.GOOS)
 	}
-	vars, err := install.ResolveVars(m, cfg.Modules[name].Vars, nil, nil, nil)
+	vars, err := install.ResolveVars(m, facts, cfg.Modules[name].Vars, nil, nil, nil)
 	if err != nil {
 		return m, nil, fmt.Errorf("%w (or run `flamconf install %s` to answer it)", err, name)
 	}
-	shared, err := (&install.Shared{Saved: cfg.Vars}).For(m)
+	shared, err := (&install.Shared{Facts: facts, Saved: cfg.Vars}).For(m)
 	if err != nil {
 		return m, nil, fmt.Errorf("%w (or run `flamconf install %s` to answer it)", err, name)
 	}
