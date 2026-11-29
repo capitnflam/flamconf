@@ -16,7 +16,8 @@ import (
 )
 
 func newStatusCmd(opts *rootOptions) *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	cmd := &cobra.Command{
 		Use:   "status [module...]",
 		Short: "Show whether installed files match the registry",
 		Long: `Show each file of the installed modules (or of the modules named) and
@@ -33,10 +34,15 @@ the way. Nothing is changed.`,
 			if err != nil {
 				return err
 			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), statusJSON(reports))
+			}
 			printStatus(cmd.OutOrStdout(), reports, home)
 			return nil
 		},
 	}
+	addJSONFlag(cmd, &asJSON)
+	return cmd
 }
 
 // moduleReport is the state of one module's files, or why they can't be

@@ -10,6 +10,7 @@ import (
 
 func newListCmd(opts *rootOptions) *cobra.Command {
 	var goos string
+	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List the registry's modules",
@@ -24,6 +25,9 @@ layer that is and which lower ones it overrides.`,
 			reg, err := opts.loadRegistry()
 			if err != nil {
 				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), listJSON(reg, goos))
 			}
 			w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
 			layered := len(reg.Layers) > 1
@@ -56,5 +60,6 @@ layer that is and which lower ones it overrides.`,
 		},
 	}
 	addOSFlag(cmd, &goos)
+	addJSONFlag(cmd, &asJSON)
 	return cmd
 }
