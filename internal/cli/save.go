@@ -41,6 +41,11 @@ changes yourself.`,
   flamconf save nvim --force`,
 		ValidArgsFunction: completeModules(opts, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			unlock, lerr := lockConfig(cmd)
+			if lerr != nil {
+				return lerr
+			}
+			defer unlock()
 			return runSave(cmd, opts, args, dryRun, force)
 		},
 	}

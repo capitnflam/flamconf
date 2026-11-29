@@ -35,6 +35,11 @@ installed module requires can only be uninstalled together with it.`,
 		Args:              cobra.MinimumNArgs(1),
 		ValidArgsFunction: completeInstalledModules,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			unlock, lerr := lockConfig(cmd)
+			if lerr != nil {
+				return lerr
+			}
+			defer unlock()
 			return runUninstall(cmd, opts, args, dryRun)
 		},
 	}
