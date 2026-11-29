@@ -271,7 +271,12 @@ func expand(m Module, opts Options) ([]item, error) {
 		var err error
 		switch {
 		case it.template:
-			it.content, it.secret, err = render.FileWithSecrets(it.src, m.Data)
+			data := m.Data
+			data.IncludeRoot = m.Root
+			if data.IncludeRoot == "" {
+				data.IncludeRoot = m.Dir
+			}
+			it.content, it.secret, err = render.FileWithSecrets(it.src, data)
 			if it.secret {
 				it.perm = SecretPerm
 			}
