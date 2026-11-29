@@ -90,10 +90,21 @@ func TestStatusModulesThatCantBeChecked(t *testing.T) {
 	}
 }
 
-func TestStatusNothingInstalled(t *testing.T) {
+func TestNothingInstalled(t *testing.T) {
 	isolate(t)
-	_, err := run(t, "--registry", exampleRegistry, "status")
-	if err == nil || !strings.Contains(err.Error(), "nothing installed yet") {
-		t.Errorf("error = %v", err)
+	// Not an error: nothing is wrong, there is just nothing to look at.
+	for _, tc := range []struct {
+		cmd  string
+		want string
+	}{
+		{"status", "Nothing is installed yet, so there is nothing to check."},
+		{"diff", "Nothing is installed yet, so there is nothing to check."},
+		{"doctor", "Nothing is installed yet, so there is nothing to check."},
+		{"save", "Nothing is installed yet, so there is nothing to save."},
+	} {
+		out, err := run(t, "--registry", exampleRegistry, tc.cmd)
+		if err != nil || !strings.Contains(out, tc.want) {
+			t.Errorf("%s: %v\n%s", tc.cmd, err, out)
+		}
 	}
 }

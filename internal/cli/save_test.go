@@ -123,7 +123,7 @@ func TestSaveRegistryChangedToo(t *testing.T) {
 		t.Errorf("registry file holds %q after --force", now)
 	}
 	out, err = run(t, "--registry", reg, "status")
-	if err != nil || !strings.Contains(out, "All 1 file is in sync.") {
+	if err != nil || !strings.Contains(out, "The file is in sync.") {
 		t.Errorf("status after save: %v\n%s", err, out)
 	}
 }
