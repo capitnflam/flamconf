@@ -21,5 +21,7 @@ files:
 commands:               # suggested to the user, never run by flamconf
   - description: Install zsh
     run:
-      linux: sudo apt install zsh
+      linux: sudo apt install zsh            # Debian, Ubuntu and any distribution without its own line
+      linux/fedora: sudo dnf install zsh     # by distribution: ID or ID_LIKE in /etc/os-release
+      linux/arch: sudo pacman -S zsh
       darwin: brew install zsh

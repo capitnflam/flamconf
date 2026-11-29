@@ -529,6 +529,23 @@ and `flamconf doctor` prints them next to a missing tool. Only the command for
 the current platform is shown, and a command with no entry for it is left
 out.
 
+On Linux, one command rarely fits every distribution, so a key can name one,
+as `ID` or `ID_LIKE` in `/etc/os-release` call it:
+
+```yaml
+commands:
+  - description: Install Neovim
+    run:
+      linux: sudo apt install neovim         # any other distribution
+      linux/fedora: sudo dnf install neovim  # Fedora, and RHEL, Rocky, ... (ID_LIKE)
+      linux/arch: sudo pacman -S neovim
+      darwin: brew install neovim
+```
+
+flamconf tries the machine's `ID` first (`ubuntu`), then each of its
+`ID_LIKE` (`debian`), then plain `linux`. The same machine facts are in
+templates, as [`.Distro` and `.DistroLike`](#templates).
+
 ## Layering registries
 
 Several registries can be stacked as **layers**, for example a personal

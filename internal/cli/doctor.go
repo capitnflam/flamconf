@@ -11,6 +11,7 @@ import (
 
 	"github.com/capitnflam/flamconf/internal/config"
 	"github.com/capitnflam/flamconf/internal/doctor"
+	"github.com/capitnflam/flamconf/internal/render"
 )
 
 // lookPath finds a program on PATH. Tests replace it.
@@ -43,6 +44,10 @@ alone don't fail.`,
 				return err
 			}
 			var all, general []doctor.Finding
+			facts, err := render.MachineFacts(runtime.GOOS)
+			if err != nil {
+				return err
+			}
 			if renderedDir, err := config.RenderedDir(); err == nil {
 				if why := symlinksWork(renderedDir, runtime.GOOS); why != nil {
 					if !asJSON {
@@ -64,7 +69,7 @@ alone don't fail.`,
 					fs = append(fs, doctor.Files(r.name, r.files)...)
 				}
 				if r.module != nil && r.module.SupportsOS(runtime.GOOS) {
-					fs = append(fs, doctor.Tools(r.module, runtime.GOOS, lookPath)...)
+					fs = append(fs, doctor.Tools(r.module, runtime.GOOS, distros(facts), lookPath)...)
 				}
 				if asJSON {
 					modules = append(modules, jsonFindings{Name: r.name, Findings: findingsJSON(fs)})
