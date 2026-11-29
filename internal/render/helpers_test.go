@@ -81,6 +81,8 @@ func TestInclude(t *testing.T) {
 	for _, tc := range []struct{ path, want string }{
 		{"../outside.tmpl", "must be inside the registry"},
 		{"/etc/passwd", "must be inside the registry"},
+		{`\\shared\\header.tmpl`, "must be inside the registry"},
+		{"C:/Windows/win.ini", "must be inside the registry"},
 		{"shared/missing.tmpl", "include \"shared/missing.tmpl\""},
 		{"shared/loop.tmpl", "includes deep"},
 	} {
