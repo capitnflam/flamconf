@@ -115,6 +115,7 @@ The documentation is published at
   Windows copy fallback, and where flamconf keeps its files.
 - [Troubleshooting](docs/troubleshooting.md): fixing common problems, and
   moving from Stow, chezmoi, yadm or a bare git repository.
+- [Changelog](docs/changelog.md): what changed in each release.
 - [`examples/registry`](examples/registry): a registry using every feature.
 
 ## Development

@@ -104,7 +104,10 @@ than skip when symlinks are unavailable. `.github/workflows/docs.yml` builds
 the docs site strictly (broken links fail) and deploys it to GitHub Pages
 from main. Pushing a `v*` tag runs `.github/workflows/release.yml`, which
 publishes the release and commits the updated `Casks/` and `bucket/` to main.
-Only the user pushes tags.
+Only the user pushes tags. Before a release, `docs/changelog.md` gets a
+section for it, written from `git log <previous tag>..main` (features and
+fixes in user terms); a page section for a feature added after v0.1.0 says
+"*Added in [vX.Y.Z](changelog.md#vxyz).*" once that version is out.
 
 Before committing, run `gofmt -w` on files you touch and make sure
 `go vet ./...` and `go test ./...` pass.
