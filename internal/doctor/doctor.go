@@ -83,11 +83,12 @@ func Files(module string, files []install.FileStatus) []Finding {
 type LookPath func(name string) (string, error)
 
 // Tools reports the tools m expects on goos that look can't find, with the
-// commands m suggests for goos to install them.
-func Tools(m *registry.Module, goos string, look LookPath) []Finding {
+// commands m suggests for goos (and, on Linux, the machine's distros, as
+// registry.Command.RunFor takes them) to install them.
+func Tools(m *registry.Module, goos string, distros []string, look LookPath) []Finding {
 	var cmds []string
 	for _, c := range m.Commands {
-		if run, ok := c.Run.For(goos); ok {
+		if run, ok := c.RunFor(goos, distros); ok {
 			cmds = append(cmds, run)
 		}
 	}
