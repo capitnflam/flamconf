@@ -1,0 +1,25 @@
+# Checks a pull request's own conventions, which the code's tests can't see.
+name: Pull request
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  # PRs are squash-merged, so the title becomes the commit message on main:
+  # it must follow Conventional Commits, like every commit.
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title follows Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|docs|test|refactor|perf|build|ci|chore|style|revert)(\([a-z0-9._/-]+\))?!?: [^ ].*$'
+          if ! printf '%s\n' "$TITLE" | grep -Eq "$re"; then
+            echo "::error::PR title \"$TITLE\" doesn't follow Conventional Commits, such as \"feat(cli): add --json to list\""
+            exit 1
+          fi
