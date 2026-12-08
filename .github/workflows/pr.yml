@@ -1,0 +1,44 @@
+# Checks a pull request's own conventions, which the code's tests can't see.
+name: Pull request
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  # PRs are squash-merged, so the title becomes the commit message on main:
+  # it must follow Conventional Commits, like every commit.
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title follows Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|docs|test|refactor|perf|build|ci|chore|style|revert)(\([a-z0-9._/-]+\))?!?: [^ ].*$'
+          if ! printf '%s\n' "$TITLE" | grep -Eq "$re"; then
+            echo "::error::PR title \"$TITLE\" doesn't follow Conventional Commits, such as \"feat(cli): add --json to list\""
+            exit 1
+          fi
+
+  # Casks/ and bucket/ are written by each release (.goreleaser.yaml), which
+  # commits them to main itself: a PR must not edit them by hand.
+  release-files:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check Casks/ and bucket/ are left to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          changed=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename' | grep -E '^(Casks|bucket)/' || true)
+          if [ -n "$changed" ]; then
+            echo "::error::Casks/ and bucket/ are written by the release workflow; revert these: $changed"
+            exit 1
+          fi
