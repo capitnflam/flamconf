@@ -18,7 +18,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"text/template"
@@ -52,8 +51,9 @@ type Facts struct {
 	DistroLike []string
 }
 
-// MachineFacts gathers the facts of this machine, reported as running goos.
-func MachineFacts(goos string) (Facts, error) {
+// MachineFacts gathers the facts of this machine, reported as running goos
+// on goarch.
+func MachineFacts(goos, goarch string) (Facts, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return Facts{}, fmt.Errorf("finding your home folder: %w", err)
@@ -64,7 +64,7 @@ func MachineFacts(goos string) (Facts, error) {
 	}
 	f := Facts{
 		OS:        goos,
-		Arch:      runtime.GOARCH,
+		Arch:      goarch,
 		Hostname:  host,
 		User:      userName(),
 		Home:      home,

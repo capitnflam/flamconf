@@ -1,4 +1,5 @@
-# Templates have string helpers, include shared templates from the registry,
+# Templates have string helpers (each used here, as a check in
+# internal/conventions asks), include shared templates from the registry,
 # and know the OS config folder.
 
 exec flamconf --registry registry install app --set app.name='Ada Lovelace'
@@ -25,9 +26,25 @@ files:
 {{ include "shared/header.tmpl" . -}}
 user={{ .Vars.name | lower | replace " " "." }}
 {{ if .ConfigDir }}config=set{{ end }}
+shout={{ .Vars.name | upper }}
+words={{ .Vars.name | split " " | join "," }}
+contains={{ if .Vars.name | contains "Love" }}yes{{ end }}
+prefix={{ if .Vars.name | hasPrefix "Ada" }}yes{{ end }}
+suffix={{ if .Vars.name | hasSuffix "lace" }}yes{{ end }}
+quoted={{ .Vars.name | quote }}
+trimmed={{ "  x  " | trim }}
+fallback={{ "" | default "none" }}
 -- registry/app/bad.tmpl --
 {{ include "../outside.tmpl" . }}
 -- want/app.conf --
 # managed for app
 user=ada.lovelace
 config=set
+shout=ADA LOVELACE
+words=Ada,Lovelace
+contains=yes
+prefix=yes
+suffix=yes
+quoted="Ada Lovelace"
+trimmed=x
+fallback=none

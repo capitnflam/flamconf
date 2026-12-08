@@ -44,7 +44,7 @@ func newShowCmd(opts *rootOptions) *cobra.Command {
 			} else if err != nil {
 				return err
 			}
-			facts, _ := render.MachineFacts(goos) // only the distro is needed
+			facts, _ := render.MachineFacts(goos, goarch) // only the distro is needed
 			printModule(cmd.OutOrStdout(), m, cfg, len(reg.Layers) > 1, goos, goarch, distros(facts))
 			return nil
 		},

@@ -104,7 +104,7 @@ func checkModules(cmd *cobra.Command, opts *rootOptions, names []string) ([]modu
 	}
 
 	goos := runtime.GOOS
-	facts, err := render.MachineFacts(goos)
+	facts, err := render.MachineFacts(goos, runtime.GOARCH)
 	if err != nil {
 		return nil, "", err
 	}
