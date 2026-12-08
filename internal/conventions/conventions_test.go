@@ -219,3 +219,37 @@ func sortedKeys(m map[string]bool) []string {
 	sort.Strings(keys)
 	return keys
 }
+
+// TestTestsAreIsolated checks that every package with tests gives them
+// their own home and config folders through testenv, so no test can touch
+// the real ones. cmd/flamconf is exempt: each of its scenarios gets its own
+// folders from testscript's setup.
+func TestTestsAreIsolated(t *testing.T) {
+	hasTests := map[string]bool{}
+	isolated := map[string]bool{}
+	for _, g := range goFiles(t) {
+		if !g.test || g.dir == "cmd/flamconf" {
+			continue
+		}
+		hasTests[g.dir] = true
+		for _, d := range g.file.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != "TestMain" || fn.Recv != nil {
+				continue
+			}
+			ast.Inspect(fn, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok {
+					if x, ok := sel.X.(*ast.Ident); ok && x.Name == "testenv" {
+						isolated[g.dir] = true
+					}
+				}
+				return true
+			})
+		}
+	}
+	for _, dir := range sortedKeys(hasTests) {
+		if !isolated[dir] {
+			t.Errorf("%s: add func TestMain(m *testing.M) { testenv.Main(m) } so its tests can't touch the real home or config folders", dir)
+		}
+	}
+}

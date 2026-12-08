@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/capitnflam/flamconf/internal/testenv"
 )
 
 // TestMain lets the test binary act as a secrets command: with
@@ -20,7 +22,7 @@ func TestMain(m *testing.M) {
 		fmt.Printf("cmd:%s\r\n", name)
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	testenv.Main(m)
 }
 
 func helperCommand(t *testing.T, args ...string) []string {
