@@ -1,0 +1,20 @@
+# hasTool is true for a program on PATH.
+chmod 755 bin/faketool
+env PATH=$WORK/bin${:}$PATH
+exec flamconf --registry registry install app
+cmp home/.app.conf want/app.conf
+
+-- bin/faketool --
+#!/bin/sh
+exit 0
+-- registry/registry.yaml --
+name: probe
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: app.conf.tmpl
+    dest: ~/.app.conf
+-- registry/app/app.conf.tmpl --
+faketool={{ if hasTool "faketool" }}yes{{ else }}no{{ end }}
+-- want/app.conf --
+faketool=yes

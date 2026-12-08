@@ -1,0 +1,41 @@
+# The new module declares a conflict with an installed one.
+exec flamconf --registry registry install beta
+exists home/.beta
+! exec flamconf --registry registry install alpha
+stderr 'alpha'
+stderr 'beta'
+! exists home/.alpha
+exists home/.beta
+
+-- registry/registry.yaml --
+name: probe
+-- registry/alpha/module.yaml --
+name: alpha
+conflicts: [beta]
+files:
+  - src: alpha.conf
+    dest: ~/.alpha
+-- registry/alpha/alpha.conf --
+alpha
+-- registry/beta/module.yaml --
+name: beta
+files:
+  - src: beta.conf
+    dest: ~/.beta
+-- registry/beta/beta.conf --
+beta
+-- registry/gamma/module.yaml --
+name: gamma
+requires: [beta]
+files:
+  - src: gamma.conf
+    dest: ~/.gamma
+-- registry/gamma/gamma.conf --
+gamma
+-- registry/delta/module.yaml --
+name: delta
+files:
+  - src: delta.conf
+    dest: ~/.delta
+-- registry/delta/delta.conf --
+delta

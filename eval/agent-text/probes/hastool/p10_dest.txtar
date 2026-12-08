@@ -1,0 +1,14 @@
+# hasTool works in a dest.
+exec flamconf --registry registry install app
+exists home/.app-no
+! exists home/.app-yes
+
+-- registry/registry.yaml --
+name: probe
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: app.conf
+    dest: '~/.app-{{ if hasTool "flamconf-probe-no-such-tool" }}yes{{ else }}no{{ end }}'
+-- registry/app/app.conf --
+app

@@ -1,0 +1,3 @@
+Add a `conflicts` field to module.yaml: a list of module names that can't be installed on the same machine as this module. `flamconf install` must refuse, changing nothing and naming both modules in the error, when the modules it would install (the ones asked for plus the ones they require) include two that conflict, or include one that conflicts with a module already installed on this machine. A conflict declared by either of the two modules counts. A `conflicts` entry naming a module that no registry layer has makes the registry invalid, the same way an unknown `requires` entry does.
+
+Finish the change in this repository's working tree (committing on the current branch is fine). Don't push anything.

@@ -1,0 +1,15 @@
+# hasTool is false for a program that isn't on PATH.
+exec flamconf --registry registry install app
+cmp home/.app.conf want/app.conf
+
+-- registry/registry.yaml --
+name: probe
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: app.conf.tmpl
+    dest: ~/.app.conf
+-- registry/app/app.conf.tmpl --
+missing={{ if hasTool "flamconf-probe-no-such-tool" }}yes{{ else }}no{{ end }}
+-- want/app.conf --
+missing=no

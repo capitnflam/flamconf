@@ -1,0 +1,15 @@
+# After installing a template that uses hasTool, status finds it in sync.
+exec flamconf --registry registry install app
+exec flamconf --registry registry status
+stdout 'in sync'
+! stdout 'out of date|missing|edited'
+
+-- registry/registry.yaml --
+name: probe
+-- registry/app/module.yaml --
+name: app
+files:
+  - src: app.conf.tmpl
+    dest: ~/.app.conf
+-- registry/app/app.conf.tmpl --
+git={{ if hasTool "git" }}yes{{ else }}no{{ end }}

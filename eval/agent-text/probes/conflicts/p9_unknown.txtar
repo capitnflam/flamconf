@@ -1,0 +1,14 @@
+# A conflicts entry naming no module makes the registry invalid.
+! exec flamconf --registry registry list
+stderr 'nosuch'
+
+-- registry/registry.yaml --
+name: probe
+-- registry/app/module.yaml --
+name: app
+conflicts: [nosuch]
+files:
+  - src: app.conf
+    dest: ~/.app
+-- registry/app/app.conf --
+app
