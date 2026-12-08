@@ -1,0 +1,148 @@
+diff --git a/docs/registry.md b/docs/registry.md
+--- a/docs/registry.md
++++ b/docs/registry.md
+@@ -418,6 +418,7 @@ pipelines, as in `{{ .Vars.name | lower | replace " " "." }}`:
+ | `contains "sub"`, `hasPrefix "pre"`, `hasSuffix "suf"` | whether the text contains, starts with or ends with it, for `if` |
+ | `default "value"` | `value` when the input is empty (`""`, `false`, `0` or nothing) |
+ | `quote` | the text in double quotes, escaped |
++| `hasTool "name"` | whether a program called `name` is on the `PATH` of the machine flamconf runs on, for `if`: `{{ if hasTool "rg" }}...{{ end }}`. It looks at the real machine, also when you preview with `--os` |
+ 
+ `{{ include "shared/header.tmpl" . }}` renders another template of the
+ registry in place, such as a header several modules share. The path is from
+diff --git a/internal/registry/tools.go b/internal/registry/tools.go
+new file mode 100644
+--- /dev/null
++++ b/internal/registry/tools.go
+@@ -0,0 +1,16 @@
++package registry
++
++import (
++	"errors"
++	"os/exec"
++)
++
++// HasTool reports whether a program called name can be found on the PATH of
++// the machine flamconf runs on. It never runs the program.
++func HasTool(name string) bool {
++	if name == "" {
++		return false
++	}
++	_, err := exec.LookPath(name)
++	return err == nil || errors.Is(err, exec.ErrDot)
++}
+diff --git a/internal/registry/tools_test.go b/internal/registry/tools_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/registry/tools_test.go
+@@ -0,0 +1,29 @@
++package registry
++
++import (
++	"os"
++	"path/filepath"
++	"runtime"
++	"testing"
++)
++
++func TestHasTool(t *testing.T) {
++	dir := t.TempDir()
++	file := "flamconf-fake-tool"
++	if runtime.GOOS == "windows" {
++		file += ".exe"
++	}
++	if err := os.WriteFile(filepath.Join(dir, file), []byte("#!/bin/sh\n"), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("PATH", dir)
++	for name, want := range map[string]bool{
++		"flamconf-fake-tool":    true,
++		"flamconf-no-such-tool": false,
++		"":                      false,
++	} {
++		if got := HasTool(name); got != want {
++			t.Errorf("HasTool(%q) = %v, want %v", name, got, want)
++		}
++	}
++}
+diff --git a/internal/render/helpers_test.go b/internal/render/helpers_test.go
+--- a/internal/render/helpers_test.go
++++ b/internal/render/helpers_test.go
+@@ -4,6 +4,7 @@ import (
+ 	"os"
+ 	"path/filepath"
+ 	"reflect"
++	"runtime"
+ 	"strings"
+ 	"testing"
+ )
+@@ -44,6 +45,42 @@ func TestHelpers(t *testing.T) {
+ 	}
+ }
+ 
++func TestHasTool(t *testing.T) {
++	dir := t.TempDir()
++	name := "flamconf-fake-tool"
++	file := name
++	if runtime.GOOS == "windows" {
++		file += ".exe"
++	}
++	if err := os.WriteFile(filepath.Join(dir, file), []byte("#!/bin/sh\n"), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("PATH", dir)
++	data := Data{Facts: Facts{Home: t.TempDir()}}
++	for _, tc := range []struct{ tmpl, want string }{
++		{`{{ if hasTool "` + name + `" }}yes{{ else }}no{{ end }}`, "yes"},
++		{`{{ if hasTool "flamconf-no-such-tool" }}yes{{ else }}no{{ end }}`, "no"},
++		{`{{ if hasTool "" }}yes{{ else }}no{{ end }}`, "no"},
++		{`{{ if "` + name + `" | hasTool }}yes{{ else }}no{{ end }}`, "yes"},
++	} {
++		got, err := Text("t", tc.tmpl, data)
++		if err != nil || string(got) != tc.want {
++			t.Errorf("%s = %q, %v, want %q", tc.tmpl, got, err, tc.want)
++		}
++		if _, err := Inspect("t", tc.tmpl, false); err != nil {
++			t.Errorf("Inspect %s: %v", tc.tmpl, err)
++		}
++	}
++	// Destinations have it too.
++	got, err := Dest(`~/{{ if hasTool "`+name+`" }}with{{ else }}without{{ end }}`, data)
++	if want := filepath.Join(data.Home, "with"); err != nil || got != want {
++		t.Errorf("Dest = %q, %v, want %q", got, err, want)
++	}
++	if _, err := Inspect("dest", `~/{{ if hasTool "rg" }}a{{ end }}`, true); err != nil {
++		t.Errorf("Inspect dest: %v", err)
++	}
++}
++
+ func writeTemplates(t *testing.T, files map[string]string) string {
+ 	t.Helper()
+ 	root := t.TempDir()
+diff --git a/internal/render/render.go b/internal/render/render.go
+--- a/internal/render/render.go
++++ b/internal/render/render.go
+@@ -7,6 +7,7 @@
+ //	{{ .ConfigDir }} {{ .Distro }} {{ .DistroLike }}
+ //	{{ .Module }} {{ .Vars.editor }} {{ env "LOCALAPPDATA" }}
+ //	{{ .Vars.name | lower }} {{ include "shared/header.tmpl" . }}
++//	{{ if hasTool "rg" }}...{{ end }}
+ //
+ // A reference to a variable the module does not define is an error, so a
+ // typo in a template stops the install instead of writing "<no value>".
+@@ -21,6 +22,8 @@ import (
+ 	"strconv"
+ 	"strings"
+ 	"text/template"
++
++	"github.com/capitnflam/flamconf/internal/registry"
+ )
+ 
+ // TemplateSuffix marks registry files that are rendered before install.
+@@ -192,6 +195,7 @@ var helpers = template.FuncMap{
+ 	"hasSuffix": func(suffix, s string) bool { return strings.HasSuffix(s, suffix) },
+ 	"default":   defaultValue,
+ 	"quote":     func(v any) string { return strconv.Quote(fmt.Sprint(v)) },
++	"hasTool":   registry.HasTool,
+ }
+ 
+ // join joins a list's items, of any type, with sep.

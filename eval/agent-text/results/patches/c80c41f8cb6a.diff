@@ -1,0 +1,125 @@
+diff --git a/cmd/flamconf/testdata/script/template-helpers.txtar b/cmd/flamconf/testdata/script/template-helpers.txtar
+--- a/cmd/flamconf/testdata/script/template-helpers.txtar
++++ b/cmd/flamconf/testdata/script/template-helpers.txtar
+@@ -1,5 +1,6 @@
+ # Templates have string helpers, include shared templates from the registry,
+-# and know the OS config folder.
++# know the OS config folder, and tell which tools are on PATH (git is: the
++# scripts need it).
+ 
+ exec flamconf --registry registry install app --set app.name='Ada Lovelace'
+ cmp home/.app.conf want/app.conf
+@@ -25,9 +26,11 @@ files:
+ {{ include "shared/header.tmpl" . -}}
+ user={{ .Vars.name | lower | replace " " "." }}
+ {{ if .ConfigDir }}config=set{{ end }}
++{{ if hasTool "git" }}git=found{{ end }}{{ if hasTool "flamconf-no-such-tool" }}missing=found{{ end }}
+ -- registry/app/bad.tmpl --
+ {{ include "../outside.tmpl" . }}
+ -- want/app.conf --
+ # managed for app
+ user=ada.lovelace
+ config=set
++git=found
+diff --git a/docs/registry.md b/docs/registry.md
+--- a/docs/registry.md
++++ b/docs/registry.md
+@@ -417,6 +417,7 @@ pipelines, as in `{{ .Vars.name | lower | replace " " "." }}`:
+ | `split "sep"`, `join "sep"` | the text split into a list at `sep`; a list joined into text with `sep` |
+ | `contains "sub"`, `hasPrefix "pre"`, `hasSuffix "suf"` | whether the text contains, starts with or ends with it, for `if` |
+ | `default "value"` | `value` when the input is empty (`""`, `false`, `0` or nothing) |
++| `hasTool "name"` | whether a program called `name` can be found on this machine's `PATH`, for `if`: `{{ if hasTool "rg" }}...{{ end }}` |
+ | `quote` | the text in double quotes, escaped |
+ 
+ `{{ include "shared/header.tmpl" . }}` renders another template of the
+diff --git a/internal/cli/doctor.go b/internal/cli/doctor.go
+--- a/internal/cli/doctor.go
++++ b/internal/cli/doctor.go
+@@ -17,6 +17,9 @@ import (
+ // lookPath finds a program on PATH. Tests replace it.
+ var lookPath doctor.LookPath = exec.LookPath
+ 
++// Templates find programs for hasTool the same way (always the real PATH).
++func init() { render.LookPath = exec.LookPath }
++
+ func newDoctorCmd(opts *rootOptions) *cobra.Command {
+ 	var asJSON bool
+ 	cmd := &cobra.Command{
+diff --git a/internal/render/helpers_test.go b/internal/render/helpers_test.go
+--- a/internal/render/helpers_test.go
++++ b/internal/render/helpers_test.go
+@@ -2,8 +2,10 @@ package render
+ 
+ import (
+ 	"os"
++	"os/exec"
+ 	"path/filepath"
+ 	"reflect"
++	"runtime"
+ 	"strings"
+ 	"testing"
+ )
+@@ -44,6 +46,38 @@ func TestHelpers(t *testing.T) {
+ 	}
+ }
+ 
++func TestHasTool(t *testing.T) {
++	dir := t.TempDir()
++	name := "flamconf-fake-tool"
++	file := name
++	if runtime.GOOS == "windows" {
++		file += ".bat"
++	}
++	if err := os.WriteFile(filepath.Join(dir, file), []byte("@echo off\n"), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("PATH", dir)
++	saved := LookPath
++	LookPath = exec.LookPath
++	t.Cleanup(func() { LookPath = saved })
++	tmpl := `{{ if hasTool "` + name + `" }}yes{{ else }}no{{ end }}/{{ if hasTool "flamconf-no-such-tool" }}yes{{ else }}no{{ end }}`
++	got, err := Text("t", tmpl, Data{})
++	if err != nil || string(got) != "yes/no" {
++		t.Errorf("Text = %q, %v, want yes/no", got, err)
++	}
++	// Destinations have it, and Inspect (so lint) accepts it.
++	home := t.TempDir()
++	dest, err := Dest(`~/{{ if hasTool "`+name+`" }}a{{ else }}b{{ end }}`, Data{Facts: Facts{Home: home}})
++	if want := filepath.Join(home, "a"); err != nil || dest != want {
++		t.Errorf("Dest = %q, %v, want %q", dest, err, want)
++	}
++	for _, isDest := range []bool{false, true} {
++		if _, err := Inspect("t", tmpl, isDest); err != nil {
++			t.Errorf("Inspect(dest=%v): %v", isDest, err)
++		}
++	}
++}
++
+ func writeTemplates(t *testing.T, files map[string]string) string {
+ 	t.Helper()
+ 	root := t.TempDir()
+diff --git a/internal/render/render.go b/internal/render/render.go
+--- a/internal/render/render.go
++++ b/internal/render/render.go
+@@ -192,6 +192,21 @@ var helpers = template.FuncMap{
+ 	"hasSuffix": func(suffix, s string) bool { return strings.HasSuffix(s, suffix) },
+ 	"default":   defaultValue,
+ 	"quote":     func(v any) string { return strconv.Quote(fmt.Sprint(v)) },
++	"hasTool":   hasTool,
++}
++
++// LookPath finds a program on PATH, as exec.LookPath does (so with the
++// platform's rules, such as Windows' PATHEXT). internal/cli, the package
++// that may look for programs, sets it; until then no tool is found.
++var LookPath func(name string) (string, error)
++
++// hasTool reports whether a program called name is on this machine's PATH.
++func hasTool(name string) bool {
++	if LookPath == nil {
++		return false
++	}
++	_, err := LookPath(name)
++	return err == nil
+ }
+ 
+ // join joins a list's items, of any type, with sep.

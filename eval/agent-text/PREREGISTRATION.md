@@ -94,4 +94,4 @@ folder. A run with a leak is reported and re-run with a new id.
 
 ## Deviations
 
-None yet.
+See RESULTS.md: a path bug in judge.sh (fixed before any score existed) and false positives in audit.py (fixed before reading results).

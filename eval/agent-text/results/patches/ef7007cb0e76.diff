@@ -1,0 +1,416 @@
+diff --git a/cmd/flamconf/testdata/script/conflicts.txtar b/cmd/flamconf/testdata/script/conflicts.txtar
+new file mode 100644
+--- /dev/null
++++ b/cmd/flamconf/testdata/script/conflicts.txtar
+@@ -0,0 +1,64 @@
++# Modules that conflict can't be installed on the same machine; install
++# refuses and changes nothing.
++
++# Two conflicting modules in one install, declared by only one of them.
++! exec flamconf --registry registry install a b
++stderr 'a'
++stderr 'b'
++! exists home/.a
++! exists home/.b
++
++# A module requiring a conflicting one counts too.
++! exec flamconf --registry registry install a c
++stderr 'c'
++! exists home/.a
++! exists home/.c
++
++# Against an installed module, declared by either side.
++exec flamconf --registry registry install a
++exists home/.a
++! exec flamconf --registry registry install b
++stderr 'a'
++stderr 'b'
++! exists home/.b
++! exec flamconf --registry registry install d
++stderr 'a'
++stderr 'd'
++! exists home/.d
++
++# Reinstalling what is installed is fine.
++exec flamconf --registry registry install a
++
++-- registry/registry.yaml --
++name: e2e
++-- registry/a/module.yaml --
++name: a
++files:
++  - src: a
++    dest: ~/.a
++-- registry/a/a --
++a
++-- registry/b/module.yaml --
++name: b
++conflicts: [a]
++files:
++  - src: b
++    dest: ~/.b
++-- registry/b/b --
++b
++-- registry/c/module.yaml --
++name: c
++requires: [b]
++files:
++  - src: c
++    dest: ~/.c
++-- registry/c/c --
++c
++-- registry/d/module.yaml --
++name: d
++conflicts: [a]
++files:
++  - src: d
++    dest: ~/.d
++-- registry/d/d --
++d
+diff --git a/docs/commands.md b/docs/commands.md
+--- a/docs/commands.md
++++ b/docs/commands.md
+@@ -255,6 +255,11 @@ The first time a module is installed, flamconf asks for each of its
+ saves the answers in the machine config, so they are asked only once.
+ `--set` changes an answer, and `--ask` asks it again.
+ 
++If two of the modules to install conflict (see
++[Conflicting modules](registry.md#conflicting-modules)), or one conflicts with
++an installed module, `install` refuses and changes nothing:
++`error: module b conflicts with module a; they can't be installed on the same machine`.
++
+ Before changing anything, flamconf checks every destination; if a file it
+ didn't create is in the way, nothing is installed (see
+ [Files in the way](files.md#files-in-the-way)). It then creates, updates and
+diff --git a/docs/registry.md b/docs/registry.md
+--- a/docs/registry.md
++++ b/docs/registry.md
+@@ -80,6 +80,7 @@ commands:
+ | `description` | no | One line, shown by `list` and `show`. |
+ | `platforms` | no | The platforms the module supports: `linux`, `darwin`, `windows`. Omit it for all of them. See [Platforms](#platforms). |
+ | `requires` | no | Other modules installed before this one, and with it. See [Requiring other modules](#requiring-other-modules). |
++| `conflicts` | no | Modules that can't be installed on the same machine as this one. See [Conflicting modules](#conflicting-modules). |
+ | `tools` | no | Programs the module's files are for. See [Tools](#tools). |
+ | `variables` | no | Values asked once per machine and used in templates. See [Variables](#variables). |
+ | `uses` | no | Shared variables from `registry.yaml` the module's templates use. See [Shared variables](#shared-variables). |
+@@ -124,6 +125,16 @@ included, reports the problem. A required module can only be
+ [uninstalled](commands.md#uninstall) together with the modules that require
+ it.
+ 
++### Conflicting modules
++
++`conflicts` names modules that can't be installed on the same machine as this
++one. `flamconf install` refuses, and changes nothing, when the modules it
++would install (the ones you name plus the ones they require) include two that
++conflict, or one that conflicts with a module already installed. It is enough
++for one of the two modules to declare the conflict. A `conflicts` entry naming
++a module that no registry layer has makes the registry invalid, like an
++unknown `requires` entry.
++
+ ### Variables
+ 
+ A variable is a value your templates need that differs between machines or
+diff --git a/examples/registry/vim/module.yaml b/examples/registry/vim/module.yaml
+new file mode 100644
+--- /dev/null
++++ b/examples/registry/vim/module.yaml
+@@ -0,0 +1,7 @@
++name: vim
++description: Vim config, for machines that use it instead of Neovim
++conflicts: [nvim]       # can't be installed on the same machine as nvim
++files:
++  - src: vimrc
++    dest: ~/.vimrc
++tools: [vim]
+diff --git a/examples/registry/vim/vimrc b/examples/registry/vim/vimrc
+new file mode 100644
+--- /dev/null
++++ b/examples/registry/vim/vimrc
+@@ -0,0 +1,2 @@
++" Vim settings
++set number
+diff --git a/internal/cli/completion_test.go b/internal/cli/completion_test.go
+--- a/internal/cli/completion_test.go
++++ b/internal/cli/completion_test.go
+@@ -32,7 +32,7 @@ func complete(t *testing.T, args ...string) []string {
+ 
+ func TestCompletion(t *testing.T) {
+ 	isolate(t)
+-	all := []string{"git", "npm", "nvim", "zsh"}
++	all := []string{"git", "npm", "nvim", "vim", "zsh"}
+ 	tests := []struct {
+ 		name string
+ 		args []string
+@@ -41,7 +41,7 @@ func TestCompletion(t *testing.T) {
+ 		{"show", []string{"--registry", exampleRegistry, "show", ""}, all},
+ 		{"show prefix", []string{"--registry", exampleRegistry, "show", "n"}, []string{"npm", "nvim"}},
+ 		{"show takes one module", []string{"--registry", exampleRegistry, "show", "git", ""}, nil},
+-		{"install skips named", []string{"--registry", exampleRegistry, "install", "git", "zsh", ""}, []string{"npm", "nvim"}},
++		{"install skips named", []string{"--registry", exampleRegistry, "install", "git", "zsh", ""}, []string{"npm", "nvim", "vim"}},
+ 		{"status", []string{"--registry", exampleRegistry, "status", "z"}, []string{"zsh"}},
+ 		{"diff", []string{"--registry", exampleRegistry, "diff", "g"}, []string{"git"}},
+ 		{"doctor", []string{"--registry", exampleRegistry, "doctor", "nv"}, []string{"nvim"}},
+diff --git a/internal/cli/init_test.go b/internal/cli/init_test.go
+--- a/internal/cli/init_test.go
++++ b/internal/cli/init_test.go
+@@ -19,7 +19,7 @@ func TestInitWithLocalFolderThenList(t *testing.T) {
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if !strings.Contains(out, `Using registry "example"`) || !strings.Contains(out, "4 modules") {
++	if !strings.Contains(out, `Using registry "example"`) || !strings.Contains(out, "5 modules") {
+ 		t.Errorf("init output:\n%s", out)
+ 	}
+ 	cfg, err := config.Load()
+@@ -178,7 +178,7 @@ func TestInitClonesSubmodules(t *testing.T) {
+ 	if err != nil {
+ 		t.Fatalf("%v\n%s", err, out)
+ 	}
+-	if !strings.Contains(out, "5 modules") || strings.Contains(out, "warning") {
++	if !strings.Contains(out, "6 modules") || strings.Contains(out, "warning") {
+ 		t.Errorf("init output:\n%s", out)
+ 	}
+ 	out, err = run(t, "show", "tmux")
+@@ -254,7 +254,7 @@ func TestInitBranch(t *testing.T) {
+ 	if err != nil {
+ 		t.Fatalf("%v\n%s", err, out)
+ 	}
+-	if !strings.Contains(out, "5 modules") {
++	if !strings.Contains(out, "6 modules") {
+ 		t.Errorf("init --branch should use the branch's modules:\n%s", out)
+ 	}
+ 	if cfg, _ := config.Load(); cfg.Registry.Branch != "work" {
+diff --git a/internal/cli/install.go b/internal/cli/install.go
+--- a/internal/cli/install.go
++++ b/internal/cli/install.go
+@@ -7,6 +7,7 @@ import (
+ 	"io"
+ 	"path/filepath"
+ 	"runtime"
++	"slices"
+ 	"sort"
+ 	"strings"
+ 
+@@ -143,6 +144,9 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
+ 	if err != nil {
+ 		return err
+ 	}
++	if err := checkConflicts(reg, cfg, mods, prune); err != nil {
++		return err
++	}
+ 	overrides, sharedSets, err := parseSets(sets, mods)
+ 	if err != nil {
+ 		return err
+@@ -284,6 +288,22 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
+ 
+ // toPrune returns the installed modules that aren't among mods (the
+ // modules an install file lists, with what they require), for --prune.
++// checkConflicts refuses an install that would put conflicting modules on the
++// machine, before anything is changed. With prune, the installed modules the
++// install uninstalls don't count.
++func checkConflicts(reg *registry.Registry, cfg *config.Config, mods []*registry.Module, prune bool) error {
++	installed := sortedKeys(cfg.Modules)
++	if prune {
++		st, err := config.LoadState()
++		if err != nil {
++			return err
++		}
++		gone := toPrune(cfg, st, mods)
++		installed = slices.DeleteFunc(installed, func(n string) bool { return slices.Contains(gone, n) })
++	}
++	return reg.CheckConflicts(mods, installed)
++}
++
+ func toPrune(cfg *config.Config, st *config.State, mods []*registry.Module) []string {
+ 	keep := map[string]bool{}
+ 	for _, m := range mods {
+diff --git a/internal/cli/show.go b/internal/cli/show.go
+--- a/internal/cli/show.go
++++ b/internal/cli/show.go
+@@ -82,6 +82,9 @@ func printModule(w io.Writer, m *registry.Module, cfg *config.Config, layered bo
+ 	if len(m.Requires) > 0 {
+ 		fmt.Fprintf(w, "Requires: %s\n", strings.Join(m.Requires, ", "))
+ 	}
++	if len(m.Conflicts) > 0 {
++		fmt.Fprintf(w, "Conflicts: %s\n", strings.Join(m.Conflicts, ", "))
++	}
+ 	if tools := m.ToolsFor(goos); len(tools) > 0 {
+ 		fmt.Fprintf(w, "Tools: %s\n", strings.Join(tools, ", "))
+ 	}
+diff --git a/internal/registry/conflicts_test.go b/internal/registry/conflicts_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/registry/conflicts_test.go
+@@ -0,0 +1,57 @@
++package registry
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestUnknownConflict(t *testing.T) {
++	root := writeRegistry(t, map[string]string{
++		"registry.yaml": "name: r\n",
++		"a/module.yaml": "name: a\nconflicts: [ghost]\nfiles: [{src: f, dest: ~/f}]\n",
++		"a/f":           "",
++	})
++	_, err := Load(root)
++	if err == nil || !strings.Contains(err.Error(), `conflicts with unknown module "ghost"`) {
++		t.Errorf("error = %v", err)
++	}
++}
++
++func TestCheckConflicts(t *testing.T) {
++	root := writeRegistry(t, map[string]string{
++		"registry.yaml": "name: r\n",
++		"a/module.yaml": "name: a\nfiles: [{src: f, dest: ~/a}]\n",
++		"a/f":           "",
++		"b/module.yaml": "name: b\nconflicts: [a]\nfiles: [{src: f, dest: ~/b}]\n",
++		"b/f":           "",
++		"c/module.yaml": "name: c\nrequires: [b]\nfiles: [{src: f, dest: ~/c}]\n",
++		"c/f":           "",
++	})
++	reg, err := Load(root)
++	if err != nil {
++		t.Fatal(err)
++	}
++	check := func(names, installed []string) error {
++		mods, err := reg.InstallOrder(names)
++		if err != nil {
++			t.Fatal(err)
++		}
++		return reg.CheckConflicts(mods, installed)
++	}
++	if err := check([]string{"a", "b"}, nil); err == nil {
++		t.Error("a and b together: no error")
++	}
++	if err := check([]string{"a", "c"}, nil); err == nil {
++		t.Error("a and c (requires b): no error")
++	}
++	err = check([]string{"a"}, []string{"b"})
++	if err == nil || !strings.Contains(err.Error(), "module a") || !strings.Contains(err.Error(), "module b") {
++		t.Errorf("installed b, installing a: %v", err)
++	}
++	if err := check([]string{"b"}, []string{"a"}); err == nil {
++		t.Error("installed a, installing b: no error")
++	}
++	if err := check([]string{"a"}, []string{"a"}); err != nil {
++		t.Errorf("reinstall: %v", err)
++	}
++}
+diff --git a/internal/registry/module.go b/internal/registry/module.go
+--- a/internal/registry/module.go
++++ b/internal/registry/module.go
+@@ -79,8 +79,11 @@ type Module struct {
+ 	Name        string   `yaml:"name"`
+ 	Description string   `yaml:"description"`
+ 	// Platforms lists the OSes the module supports. Empty means all.
+-	Platforms []string            `yaml:"platforms"`
+-	Requires  []string            `yaml:"requires"`
++	Platforms []string `yaml:"platforms"`
++	Requires  []string `yaml:"requires"`
++	// Conflicts names modules that can't be installed on the same machine
++	// as this one. Either module declaring it is enough.
++	Conflicts []string            `yaml:"conflicts"`
+ 	Variables map[string]Variable `yaml:"variables"`
+ 	// Uses names the registry's shared variables the module's templates
+ 	// read, as {{ .Vars.name }} like its own.
+@@ -403,6 +406,11 @@ func (m *Module) validate() []string {
+ 			p = append(p, "module cannot require itself")
+ 		}
+ 	}
++	for _, c := range m.Conflicts {
++		if c == m.Name {
++			p = append(p, "module cannot conflict with itself")
++		}
++	}
+ 	for _, name := range sortedNames(m.Variables) {
+ 		p = append(p, m.Variables[name].validate("variables."+name)...)
+ 	}
+diff --git a/internal/registry/registry.go b/internal/registry/registry.go
+--- a/internal/registry/registry.go
++++ b/internal/registry/registry.go
+@@ -9,6 +9,7 @@ import (
+ 	"io"
+ 	"os"
+ 	"path/filepath"
++	"slices"
+ 	"sort"
+ 	"strings"
+ 
+@@ -135,6 +136,11 @@ func LoadLayers(roots []string) (*Registry, error) {
+ 				problems = append(problems, fmt.Sprintf("%s: requires unknown module %q", where(m), dep))
+ 			}
+ 		}
++		for _, c := range m.Conflicts {
++			if _, ok := merged.Modules[c]; !ok {
++				problems = append(problems, fmt.Sprintf("%s: conflicts with unknown module %q", where(m), c))
++			}
++		}
+ 		m.Shared = map[string]Variable{}
+ 		for i, u := range m.Uses {
+ 			v, ok := merged.Variables[u]
+@@ -370,6 +376,41 @@ func (r *Registry) InstallOrder(names []string) ([]*Module, error) {
+ 	return order, nil
+ }
+ 
++// CheckConflicts refuses installing mods when two of them conflict, or one
++// conflicts with an installed module (a name in installed that is not itself
++// in mods). A conflict declared by either module counts.
++func (r *Registry) CheckConflicts(mods []*Module, installed []string) error {
++	inMods := map[string]bool{}
++	for _, m := range mods {
++		inMods[m.Name] = true
++	}
++	conflict := func(a, b string) error {
++		return fmt.Errorf("module %s conflicts with module %s; they can't be installed on the same machine", a, b)
++	}
++	for _, m := range mods {
++		for _, c := range m.Conflicts {
++			if inMods[c] {
++				return conflict(m.Name, c)
++			}
++		}
++	}
++	for _, name := range installed {
++		if inMods[name] {
++			continue
++		}
++		im := r.Modules[name]
++		for _, m := range mods {
++			if slices.Contains(m.Conflicts, name) {
++				return conflict(m.Name, name)
++			}
++			if im != nil && slices.Contains(im.Conflicts, m.Name) {
++				return conflict(name, m.Name)
++			}
++		}
++	}
++	return nil
++}
++
+ func hasKey[V any](m map[string]V, k string) bool {
+ 	_, ok := m[k]
+ 	return ok
+diff --git a/internal/registry/registry_test.go b/internal/registry/registry_test.go
+--- a/internal/registry/registry_test.go
++++ b/internal/registry/registry_test.go
+@@ -18,7 +18,7 @@ func TestLoadExample(t *testing.T) {
+ 	if reg.Name != "example" {
+ 		t.Errorf("Name = %q, want example", reg.Name)
+ 	}
+-	if got, want := strings.Join(reg.ModuleNames(), ","), "git,npm,nvim,zsh"; got != want {
++	if got, want := strings.Join(reg.ModuleNames(), ","), "git,npm,nvim,vim,zsh"; got != want {
+ 		t.Errorf("ModuleNames = %s, want %s", got, want)
+ 	}
+ 
+@@ -82,7 +82,7 @@ func TestModuleNotFound(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	_, err = reg.Module("emacs")
+-	if err == nil || !strings.Contains(err.Error(), "git, npm, nvim, zsh") {
++	if err == nil || !strings.Contains(err.Error(), "git, npm, nvim, vim, zsh") {
+ 		t.Errorf("error = %v, want it to list available modules", err)
+ 	}
+ }

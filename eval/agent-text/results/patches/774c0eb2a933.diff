@@ -1,0 +1,105 @@
+diff --git a/docs/registry.md b/docs/registry.md
+--- a/docs/registry.md
++++ b/docs/registry.md
+@@ -418,6 +418,7 @@ pipelines, as in `{{ .Vars.name | lower | replace " " "." }}`:
+ | `contains "sub"`, `hasPrefix "pre"`, `hasSuffix "suf"` | whether the text contains, starts with or ends with it, for `if` |
+ | `default "value"` | `value` when the input is empty (`""`, `false`, `0` or nothing) |
+ | `quote` | the text in double quotes, escaped |
++| `hasTool "name"` | whether a program called `name` is on the PATH of the machine flamconf runs on, for `if`: `{{ if hasTool "rg" }}...{{ end }}` (on Windows it also finds `rg.exe` and the like) |
+ 
+ `{{ include "shared/header.tmpl" . }}` renders another template of the
+ registry in place, such as a header several modules share. The path is from
+diff --git a/internal/registry/git.go b/internal/registry/git.go
+--- a/internal/registry/git.go
++++ b/internal/registry/git.go
+@@ -10,6 +10,17 @@ import (
+ 	"strings"
+ )
+ 
++// HasTool reports whether a program called name is on the PATH of the machine
++// flamconf runs on, for the hasTool template helper. exec.LookPath applies the
++// platform's rules, such as PATHEXT on Windows.
++func HasTool(name string) bool {
++	if name == "" {
++		return false
++	}
++	_, err := exec.LookPath(name)
++	return err == nil
++}
++
+ // Clone clones the git repository at url, with its submodules, into dest.
+ // The clone follows branch, or the repository's default branch if branch is
+ // empty. Git's progress goes to progress.
+diff --git a/internal/render/helpers_test.go b/internal/render/helpers_test.go
+--- a/internal/render/helpers_test.go
++++ b/internal/render/helpers_test.go
+@@ -4,6 +4,7 @@ import (
+ 	"os"
+ 	"path/filepath"
+ 	"reflect"
++	"runtime"
+ 	"strings"
+ 	"testing"
+ )
+@@ -44,6 +45,41 @@ func TestHelpers(t *testing.T) {
+ 	}
+ }
+ 
++func TestHasTool(t *testing.T) {
++	bin := t.TempDir()
++	name := "flamconf-fake-tool"
++	file := name
++	if runtime.GOOS == "windows" {
++		file += ".exe"
++	}
++	if err := os.WriteFile(filepath.Join(bin, file), []byte("#!/bin/sh\n"), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("PATH", bin)
++	data := Data{Facts: Facts{Home: t.TempDir()}}
++	for _, tc := range []struct{ tmpl, want string }{
++		{`{{ if hasTool "` + name + `" }}yes{{ else }}no{{ end }}`, "yes"},
++		{`{{ if hasTool "flamconf-missing-tool" }}yes{{ else }}no{{ end }}`, "no"},
++		{`{{ if hasTool "" }}yes{{ else }}no{{ end }}`, "no"},
++	} {
++		got, err := Text("t", tc.tmpl, data)
++		if err != nil || string(got) != tc.want {
++			t.Errorf("%s = %q, %v, want %q", tc.tmpl, got, err, tc.want)
++		}
++		// Destinations have it too.
++		if _, err := Dest(`~/{{ if hasTool "x" }}a{{ end }}b`, data); err != nil {
++			t.Errorf("Dest: %v", err)
++		}
++		// So does inspection, which lint uses.
++		if _, err := Inspect("t", tc.tmpl, false); err != nil {
++			t.Errorf("Inspect %s: %v", tc.tmpl, err)
++		}
++		if _, err := Inspect("t", tc.tmpl, true); err != nil {
++			t.Errorf("Inspect dest %s: %v", tc.tmpl, err)
++		}
++	}
++}
++
+ func writeTemplates(t *testing.T, files map[string]string) string {
+ 	t.Helper()
+ 	root := t.TempDir()
+diff --git a/internal/render/render.go b/internal/render/render.go
+--- a/internal/render/render.go
++++ b/internal/render/render.go
+@@ -21,6 +21,8 @@ import (
+ 	"strconv"
+ 	"strings"
+ 	"text/template"
++
++	"github.com/capitnflam/flamconf/internal/registry"
+ )
+ 
+ // TemplateSuffix marks registry files that are rendered before install.
+@@ -192,6 +194,7 @@ var helpers = template.FuncMap{
+ 	"hasSuffix": func(suffix, s string) bool { return strings.HasSuffix(s, suffix) },
+ 	"default":   defaultValue,
+ 	"quote":     func(v any) string { return strconv.Quote(fmt.Sprint(v)) },
++	"hasTool":   registry.HasTool,
+ }
+ 
+ // join joins a list's items, of any type, with sep.

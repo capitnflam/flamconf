@@ -2,7 +2,8 @@
 # judge.sh LABEL TASK PATCH OUT: blinded grading of one patch by a separate
 # model, with no tools, in an empty folder with a fresh HOME.
 set -euo pipefail
-label=$1 task=$2 patch=$3 out=$4
+label=$1 task=$2
+patch=$(realpath "$3") out=$(realpath -m "$4")
 here=$(cd "$(dirname "$0")/.." && pwd)
 model=${EVAL_JUDGE_MODEL:-claude-opus-5-5}
 d=$(mktemp -d)

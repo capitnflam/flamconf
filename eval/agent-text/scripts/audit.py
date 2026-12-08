@@ -34,7 +34,10 @@ for line in open(os.path.join(run, "transcript.jsonl")):
         elif c["name"] == "Bash":
             cmd = inp.get("command", "")
             bash.append(cmd)
-            paths += re.findall(r"(?:/[\w.@+-]+)+|[\w./-]+\.md\b", cmd)
+            # Absolute paths start a word; relative ones are kept for .md files.
+            paths += re.findall(r"(?:(?<=[\s'\"=])|^)(/[\w.@+-]+(?:/[\w.@+-]+)*)", cmd)
+            paths += re.findall(r"(?:(?<=[\s'\"=])|^)([\w.-][\w./-]*\.md)\b", cmd)
+            paths += re.findall(r"(?:(?<=[\s'\"=])|^)([\w.-][\w./-]*/README)\b", cmd)
         for p in paths:
             if not p:
                 continue

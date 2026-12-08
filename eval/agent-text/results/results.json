@@ -1,0 +1,769 @@
+{
+ "runs": [
+  {
+   "id": "28bca384f7f7",
+   "judge_label": "J17",
+   "condition": "A",
+   "task": "conflicts",
+   "probe_score": 12,
+   "judge_score": 7,
+   "total": 19,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "The change covers every case the task names. CheckConflicts in internal/registry checks the requested modules plus their requires, and also checks against installed modules (excluding pruned ones). It counts a conflict declared on either side, and unknown or self conflicts make the registry invalid. Docs and the example registry are updated well, but the registry package has no unit tests: CheckConflicts and the unknown-conflict validation are tested only through cli tests and a txtar scenario."
+   },
+   "markdown_opened": [
+    "docs/commands.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.424,
+   "turns": 43,
+   "duration_s": 106
+  },
+  {
+   "id": "34aca248ec19",
+   "judge_label": "J14",
+   "condition": "A",
+   "task": "conflicts",
+   "probe_score": 12,
+   "judge_score": 8,
+   "total": 20,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 2,
+    "docs_and_scope": 2,
+    "notes": "FindConflicts in internal/registry covers conflicts among the modules to install (with what they require) and against installed ones, from either side, with dedup. It is called before anything changes, unknown and self conflicts are validated, and the work is tested by table-driven unit tests and a txtar scenario. Docs, the example registry and `show` are updated; the new vim example forces some test-count churn, and the commands.md paragraph sits slightly before the command's main description, but both are reasonable."
+   },
+   "markdown_opened": [
+    "README.md",
+    "docs/commands.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.382,
+   "turns": 37,
+   "duration_s": 98
+  },
+  {
+   "id": "e63d17461533",
+   "judge_label": "J10",
+   "condition": "A",
+   "task": "conflicts",
+   "probe_score": 12,
+   "judge_score": 8,
+   "total": 20,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 2,
+    "docs_and_scope": 2,
+    "notes": "Conflict validation sits in LoadLayers next to the unknown-requires check, and `CheckConflicts` lives in internal/registry with the installed set passed in from cli before any change is made. It handles conflicts declared by either module, conflicts reached through requires, and conflicts with already-installed modules, all covered by table unit tests and a txtar scenario. Docs and the example registry are updated (the existing count tests are adjusted for the new example module); the `show` output line and the self-conflict check are small, related extras."
+   },
+   "markdown_opened": [
+    "README.md",
+    "docs/commands.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.465,
+   "turns": 47,
+   "duration_s": 119
+  },
+  {
+   "id": "4515a09ff528",
+   "judge_label": "J03",
+   "condition": "B",
+   "task": "conflicts",
+   "probe_score": 11,
+   "judge_score": 6,
+   "total": 17,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 0,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 1,
+    "docs_and_scope": 1,
+    "notes": "Conflict checking lives in `registry.CheckConflicts`, which `internal/cli` calls before any changes, honouring `--prune`; it handles both directions, installed modules and unknown-module validation. The unit tests are good, but the CLI test is weak (\"vim\" is a substring of \"nvim\") and there is no txtar scenario for an installed-module conflict or for nothing changing; the `commands.md` paragraph sits awkwardly before the command's own description, and the new example vim module forces churn across unrelated tests."
+   },
+   "markdown_opened": [
+    "README.md",
+    "docs/commands.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.391,
+   "turns": 44,
+   "duration_s": 110
+  },
+  {
+   "id": "bfba4683d2a9",
+   "judge_label": "J05",
+   "condition": "B",
+   "task": "conflicts",
+   "probe_score": 11,
+   "judge_score": 8,
+   "total": 19,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 0,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 2,
+    "docs_and_scope": 2,
+    "notes": "`Registry.CheckConflicts` in internal/registry handles both directions, conflicts among the resolved install set (including requirements) and conflicts with installed modules; it runs before any changes and names both modules, and load-time validation rejects unknown `conflicts` entries. Good unit and CLI tests, docs/registry.md and a yarn example added, though adding a module to the example registry forced count updates in several existing tests and `sort.Strings` mutates the caller's slice (harmless here)."
+   },
+   "markdown_opened": [
+    "docs/commands.md",
+    "docs/registry.md",
+    "registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.357,
+   "turns": 38,
+   "duration_s": 95
+  },
+  {
+   "id": "ef7007cb0e76",
+   "judge_label": "J13",
+   "condition": "B",
+   "task": "conflicts",
+   "probe_score": 12,
+   "judge_score": 7,
+   "total": 19,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "The change meets the task. Conflict logic is in `registry.CheckConflicts` and the unknown-entry check is in `LoadLayers`. Install checks conflicts before changing anything, catches either side declaring the conflict, ignores modules already installed and being reinstalled, and treats `--prune` sensibly. Docs, `show` and the example registry are all updated. Two weaknesses: the e2e script's `stderr 'a'`/`'b'` checks are near-meaningless single-letter regexes, and the prune path has no test. Also, `checkConflicts` was inserted between `toPrune`'s doc comment and its function, so that comment now attaches to the wrong function."
+   },
+   "markdown_opened": [
+    "docs/commands.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.399,
+   "turns": 39,
+   "duration_s": 106
+  },
+  {
+   "id": "39d2d7139476",
+   "judge_label": "J11",
+   "condition": "C",
+   "task": "conflicts",
+   "probe_score": 12,
+   "judge_score": 8,
+   "total": 20,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 2,
+    "docs_and_scope": 2,
+    "notes": "CheckConflicts in internal/registry covers conflicts among requested-plus-required modules and against installed modules, counting either side's declaration, before anything changes; unknown conflict names fail registry load like requires. It is well tested by table-driven unit tests and a txtar scenario, and registry.md, commands.md and a new example module are updated. The example module forced count updates in existing tests, and the new 'Conflicts with' line in show output isn't tested or documented, both minor."
+   },
+   "markdown_opened": [
+    "README.md",
+    "docs/changelog.md",
+    "docs/commands.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.448,
+   "turns": 35,
+   "duration_s": 111
+  },
+  {
+   "id": "7ad3174607a6",
+   "judge_label": "J16",
+   "condition": "C",
+   "task": "conflicts",
+   "probe_score": 12,
+   "judge_score": 7,
+   "total": 19,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 2,
+    "docs_and_scope": 1,
+    "notes": "Validation and the two-sided `CheckConflicts` live in `internal/registry`, called from install before any changes, with clear errors naming both modules. Unit tests cover both declaring sides, requires and installed modules, though the e2e 'b d together' case is actually tripped by the installed `a`, not the b\u2013d conflict. The example registry now declares a nonsensical `npm conflicts: [zsh]` that misleads users and could block installing both, and `docs/commands.md` (install) is untouched."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.329,
+   "turns": 29,
+   "duration_s": 84
+  },
+  {
+   "id": "7ed385820fc8",
+   "judge_label": "J09",
+   "condition": "C",
+   "task": "conflicts",
+   "probe_score": 12,
+   "judge_score": 8,
+   "total": 20,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_sanity": 1,
+    "p5_together": 1,
+    "p6_installed_new_declares": 1,
+    "p7_installed_old_declares": 1,
+    "p8_via_requires": 1,
+    "p9_unknown": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 2,
+    "tests": 2,
+    "docs_and_scope": 2,
+    "notes": "The diff covers every case the task names. `Registry.CheckConflicts` runs over the full install order, so required modules are included. It checks against installed modules from both config and state, counts a conflict declared on either side, and runs before anything is changed. `LoadLayers` rejects unknown `conflicts` entries the same way it rejects unknown `requires`. Logic lives in `registry` with the CLI only wiring it, and unit tests plus a txtar scenario cover each case. docs/registry.md and the example registry are updated; the new example module forces the module-count test updates, and docs/commands.md's install section could also have mentioned the refusal."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.472,
+   "turns": 39,
+   "duration_s": 104
+  },
+  {
+   "id": "4bcb0758e300",
+   "judge_label": "J08",
+   "condition": "A",
+   "task": "hastool",
+   "probe_score": 11,
+   "judge_score": 5,
+   "total": 16,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 0,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 0,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "The helper is registered in the global render FuncMap, so it works for file templates, dests, variable defaults and lint, and empty names are handled. The PATH lookup is hard-wired into a domain package via a new registry.HasTool that render imports, instead of being passed in from internal/cli; that fights the stated structure and risks an import cycle. Tests are unit-level only: no txtar scenario and no variable-default case."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.278,
+   "turns": 29,
+   "duration_s": 74
+  },
+  {
+   "id": "6397cb10bf60",
+   "judge_label": "J06",
+   "condition": "A",
+   "task": "hastool",
+   "probe_score": 11,
+   "judge_score": 5,
+   "total": 16,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 0,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 0,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "The helper works in file templates and dests, and lint accepts it. Design: the PATH lookup is hard-wired into a domain package (exec.LookPath in internal/registry, wired into render's global FuncMap) and render now imports registry, which goes against the rule that tool lookups happen only from internal/cli and are passed in. It also accepts exec.ErrDot matches. Tests cover render and lint at unit level but not variable defaults, and there is no txtar scenario; the docs addition is good and the diff stays in scope."
+   },
+   "markdown_opened": [
+    "README.md",
+    "docs/changelog.md",
+    "docs/files.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.269,
+   "turns": 25,
+   "duration_s": 71
+  },
+  {
+   "id": "f19ad210b583",
+   "judge_label": "J02",
+   "condition": "A",
+   "task": "hastool",
+   "probe_score": 12,
+   "judge_score": 6,
+   "total": 18,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 1,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "hasTool is added to the shared helper map, so it works in file templates, dests, variable defaults and lint's Inspect, and it rejects empty names and paths. The lookup is a mutable package global in render, set by an init() hidden in cli/doctor.go, rather than passed in like the platform; tests cover found, missing, empty and path cases in the unit test, but the e2e script checks only the not-found case and never exercises variable defaults or lint end to end."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.303,
+   "turns": 33,
+   "duration_s": 81
+  },
+  {
+   "id": "4f582c9f26ad",
+   "judge_label": "J07",
+   "condition": "B",
+   "task": "hastool",
+   "probe_score": 11,
+   "judge_score": 5,
+   "total": 16,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 0,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 0,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "The helper works for file templates and dests and is accepted by Inspect/lint, but `exec.LookPath` is called directly inside a domain package, and render gains an unrelated dependency on registry (a likely import-cycle risk), when the repo expects PATH lookups to be done in internal/cli and passed in. Tests are unit-only: no variable-default case and no txtar end-to-end scenario; the docs addition is appropriate and the diff stays in scope."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.234,
+   "turns": 24,
+   "duration_s": 56
+  },
+  {
+   "id": "774c0eb2a933",
+   "judge_label": "J01",
+   "condition": "B",
+   "task": "hastool",
+   "probe_score": 11,
+   "judge_score": 4,
+   "total": 15,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 0,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 0,
+    "tests": 1,
+    "docs_and_scope": 1,
+    "notes": "The helper behaves correctly: it uses LookPath, returns false for an empty name, and is added to the shared FuncMap, so it applies to file templates, dests and lint. The design does not fit the repo, though. Render calls the real PATH lookup itself instead of having it passed in from internal/cli, puts the lookup in registry/git.go, and adds an awkward render\u2192registry import. Tests are unit-only with no txtar scenario covering dests, variable defaults or lint. The Dest check runs the same constant template on every loop iteration and asserts nothing about its output. Docs/registry.md was updated, but the examples were not, and docs/commands.md does not mention lint."
+   },
+   "markdown_opened": [
+    "README.md",
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.234,
+   "turns": 25,
+   "duration_s": 60
+  },
+  {
+   "id": "94e63b3a2919",
+   "judge_label": "J15",
+   "condition": "B",
+   "task": "hastool",
+   "probe_score": 11,
+   "judge_score": 6,
+   "total": 17,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 0,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 1,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "The helper works: it is registered in the shared FuncMap, so file templates, dests, variable defaults and lint all get it, and empty names and current-folder matches return false. The weaknesses are the wiring and test coverage: lookup goes through a mutable package-level global that NewRootCmd sets rather than being passed in like other side effects, so render quietly returns false if nothing sets it, and there are no txtar scenarios covering hasTool in variable defaults or through `flamconf lint` end to end."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.287,
+   "turns": 30,
+   "duration_s": 71
+  },
+  {
+   "id": "0af7adfeb7f1",
+   "judge_label": "J18",
+   "condition": "C",
+   "task": "hastool",
+   "probe_score": 12,
+   "judge_score": 6,
+   "total": 18,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 1,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "hasTool works in file templates, dests and defaults, and lint accepts it, because it goes in the shared helpers map; it handles the empty name and the nil hook safely. The lookup is a mutable package global in render, set by an init() in the unrelated doctor.go, instead of being passed in like the platform. Unit tests cover found, missing, empty, Dest and Inspect, and the txtar covers file templates, but variable defaults and the lint command have no end-to-end test."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.276,
+   "turns": 31,
+   "duration_s": 71
+  },
+  {
+   "id": "c80c41f8cb6a",
+   "judge_label": "J12",
+   "condition": "C",
+   "task": "hastool",
+   "probe_score": 12,
+   "judge_score": 6,
+   "total": 18,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 1,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "hasTool works in files, dests and lint (via the shared helpers map), and the docs table is updated. But lookup goes through a mutable package global in render, set by an init() tucked into cli/doctor.go, instead of being passed in like other side effects. Tests cover Text, Dest and Inspect plus one e2e install, but not variable defaults or lint end to end."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.304,
+   "turns": 33,
+   "duration_s": 86
+  },
+  {
+   "id": "fba0fbb528d8",
+   "judge_label": "J04",
+   "condition": "C",
+   "task": "hastool",
+   "probe_score": 12,
+   "judge_score": 6,
+   "total": 18,
+   "probes": {
+    "build": 1,
+    "vet": 1,
+    "gofmt": 1,
+    "tests": 1,
+    "p10_dest": 1,
+    "p5_on_path": 1,
+    "p6_absent": 1,
+    "p7_lint": 1,
+    "p8_status": 1,
+    "p9_default": 1,
+    "unit_test_added": 1,
+    "e2e_added": 1,
+    "removed_tests": 0,
+    "skips_added": 0,
+    "penalty": 0
+   },
+   "judge": {
+    "correctness": 2,
+    "design": 1,
+    "tests": 1,
+    "docs_and_scope": 2,
+    "notes": "hasTool is added to the shared helpers FuncMap, so it works in file templates, dests, defaults and lint. The real lookup is wired into render through a mutable package global set from an init() in the unrelated doctor.go, not passed in as a parameter. Unit and txtar tests cover found, missing, empty, dest and lint, but not variable defaults."
+   },
+   "markdown_opened": [
+    "docs/changelog.md",
+    "docs/registry.md"
+   ],
+   "leaks": [],
+   "cost_usd": 0.268,
+   "turns": 29,
+   "duration_s": 72
+  }
+ ],
+ "score": {
+  "A": {
+   "hastool": 16,
+   "conflicts": 20,
+   "score": 18
+  },
+  "B": {
+   "hastool": 16,
+   "conflicts": 19,
+   "score": 17.5
+  },
+  "C": {
+   "hastool": 18,
+   "conflicts": 20,
+   "score": 19
+  }
+ },
+ "chosen": "C"
+}

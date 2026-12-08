@@ -1,0 +1,117 @@
+diff --git a/docs/registry.md b/docs/registry.md
+--- a/docs/registry.md
++++ b/docs/registry.md
+@@ -418,6 +418,7 @@ pipelines, as in `{{ .Vars.name | lower | replace " " "." }}`:
+ | `contains "sub"`, `hasPrefix "pre"`, `hasSuffix "suf"` | whether the text contains, starts with or ends with it, for `if` |
+ | `default "value"` | `value` when the input is empty (`""`, `false`, `0` or nothing) |
+ | `quote` | the text in double quotes, escaped |
++| `hasTool "name"` | whether a program called `name` is on this machine's `PATH`, for `if`: `{{ if hasTool "rg" }}...{{ end }}`. It looks at the machine flamconf runs on, also with `--os`; on Windows it finds `.exe`, `.cmd` and the like without the extension. |
+ 
+ `{{ include "shared/header.tmpl" . }}` renders another template of the
+ registry in place, such as a header several modules share. The path is from
+diff --git a/internal/cli/root.go b/internal/cli/root.go
+--- a/internal/cli/root.go
++++ b/internal/cli/root.go
+@@ -14,6 +14,7 @@ import (
+ 
+ 	"github.com/capitnflam/flamconf/internal/config"
+ 	"github.com/capitnflam/flamconf/internal/registry"
++	"github.com/capitnflam/flamconf/internal/render"
+ )
+ 
+ type rootOptions struct {
+@@ -25,6 +26,9 @@ type rootOptions struct {
+ // NewRootCmd builds the flamconf command tree.
+ func NewRootCmd(version string) *cobra.Command {
+ 	opts := &rootOptions{}
++	// Templates' hasTool looks on this machine's PATH, through lookPath so
++	// tests can replace it.
++	render.LookPath = func(name string) (string, error) { return lookPath(name) }
+ 	cmd := &cobra.Command{
+ 		Use:           "flamconf",
+ 		Short:         "Install and manage dotfiles from a registry, on Linux, macOS and Windows",
+diff --git a/internal/render/helpers_test.go b/internal/render/helpers_test.go
+--- a/internal/render/helpers_test.go
++++ b/internal/render/helpers_test.go
+@@ -2,8 +2,10 @@ package render
+ 
+ import (
+ 	"os"
++	"os/exec"
+ 	"path/filepath"
+ 	"reflect"
++	"runtime"
+ 	"strings"
+ 	"testing"
+ )
+@@ -44,6 +46,43 @@ func TestHelpers(t *testing.T) {
+ 	}
+ }
+ 
++func TestHasTool(t *testing.T) {
++	bin := t.TempDir()
++	name := "flamconf-fake-tool"
++	file := name
++	if runtime.GOOS == "windows" {
++		file += ".exe"
++	}
++	if err := os.WriteFile(filepath.Join(bin, file), []byte("#!/bin/sh\n"), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("PATH", bin)
++	old := LookPath
++	LookPath = exec.LookPath
++	t.Cleanup(func() { LookPath = old })
++	data := Data{Facts: Facts{Home: t.TempDir()}}
++	for _, tc := range []struct{ tmpl, want string }{
++		{`{{ if hasTool "` + name + `" }}yes{{ else }}no{{ end }}`, "yes"},
++		{`{{ if hasTool "flamconf-no-such-tool" }}yes{{ else }}no{{ end }}`, "no"},
++		{`{{ if hasTool "" }}yes{{ else }}no{{ end }}`, "no"},
++	} {
++		got, err := Text("t", tc.tmpl, data)
++		if err != nil || string(got) != tc.want {
++			t.Errorf("%s = %q, %v, want %q", tc.tmpl, got, err, tc.want)
++		}
++	}
++	// Destinations have it too, and lint's Inspect accepts it, in both.
++	got, err := Dest(`~/{{ if hasTool "`+name+`" }}a{{ else }}b{{ end }}`, data)
++	if want := filepath.Join(data.Home, "a"); err != nil || got != want {
++		t.Errorf("Dest = %q, %v, want %q", got, err, want)
++	}
++	for _, dest := range []bool{false, true} {
++		if _, err := Inspect("t", `{{ if hasTool "rg" }}x{{ end }}`, dest); err != nil {
++			t.Errorf("Inspect(dest=%v): %v", dest, err)
++		}
++	}
++}
++
+ func writeTemplates(t *testing.T, files map[string]string) string {
+ 	t.Helper()
+ 	root := t.TempDir()
+diff --git a/internal/render/render.go b/internal/render/render.go
+--- a/internal/render/render.go
++++ b/internal/render/render.go
+@@ -192,6 +192,23 @@ var helpers = template.FuncMap{
+ 	"hasSuffix": func(suffix, s string) bool { return strings.HasSuffix(s, suffix) },
+ 	"default":   defaultValue,
+ 	"quote":     func(v any) string { return strconv.Quote(fmt.Sprint(v)) },
++	"hasTool":   hasTool,
++}
++
++// LookPath finds a program on the machine's PATH, as exec.LookPath does
++// (adding the OS's executable extensions, such as .exe on Windows). The
++// command line sets it, since this package runs no programs; until then
++// hasTool finds nothing.
++var LookPath func(name string) (string, error)
++
++// hasTool reports whether a program called name can be found on this
++// machine's PATH. A program found only in the current folder doesn't count.
++func hasTool(name string) bool {
++	if name == "" || LookPath == nil {
++		return false
++	}
++	_, err := LookPath(name)
++	return err == nil
+ }
+ 
+ // join joins a list's items, of any type, with sep.
