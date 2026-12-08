@@ -108,11 +108,11 @@ func TestMachineFacts(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	f, err := MachineFacts("darwin")
+	f, err := MachineFacts("darwin", "arm64")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.OS != "darwin" || f.Home != home || f.Arch == "" {
+	if f.OS != "darwin" || f.Arch != "arm64" || f.Home != home {
 		t.Errorf("facts = %+v", f)
 	}
 	if strings.Contains(f.User, `\`) {

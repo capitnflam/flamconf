@@ -81,7 +81,7 @@ func runUninstall(cmd *cobra.Command, opts *rootOptions, args []string, dryRun b
 	}
 
 	plan := install.PlanUninstall(names, st)
-	facts, err := render.MachineFacts(runtime.GOOS)
+	facts, err := render.MachineFacts(runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return err
 	}

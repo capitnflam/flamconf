@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/capitnflam/flamconf/internal/testenv"
 )
 
 // TestMain lets the test binary act as an editor: with FLAMCONF_TEST_EDITOR
@@ -14,7 +16,7 @@ import (
 func TestMain(m *testing.M) {
 	switch os.Getenv("FLAMCONF_TEST_EDITOR") {
 	case "":
-		os.Exit(m.Run())
+		testenv.Main(m)
 	case "fail":
 		os.Exit(2)
 	}

@@ -204,7 +204,7 @@ Requires: git
 Tools: zsh
 
 Shared variables (asked once for every module that uses them):
-  editor: Default editor (default: nvim)
+  editor: Default editor (one of nvim, vim, nano, code; default: nvim)
       saved on this machine: vim
 
 Files on linux/amd64:
@@ -262,7 +262,7 @@ removes files, and lists each one:
 
 ```console
 $ flamconf install zsh
-Default editor (editor) [nvim]:
+Default editor (editor) {nvim, vim, nano, code} [nvim]:
 git
   unchanged ~/.gitconfig (copy)
 zsh

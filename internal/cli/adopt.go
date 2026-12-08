@@ -79,7 +79,7 @@ func runAdopt(cmd *cobra.Command, opts *rootOptions, args []string, module strin
 		return err
 	}
 	goos := runtime.GOOS
-	facts, err := render.MachineFacts(goos)
+	facts, err := render.MachineFacts(goos, runtime.GOARCH)
 	if err != nil {
 		return err
 	}
