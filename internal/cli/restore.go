@@ -56,7 +56,7 @@ func runRestore(cmd *cobra.Command, args []string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	facts, err := render.MachineFacts(runtime.GOOS)
+	facts, err := render.MachineFacts(runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return err
 	}
