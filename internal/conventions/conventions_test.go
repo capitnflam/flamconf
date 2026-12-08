@@ -134,14 +134,21 @@ func TestMachinePlatformReadOnlyInCLI(t *testing.T) {
 }
 
 // TestProgramsRunOnlyWhereAllowed guards "no install hooks": flamconf only
-// prints a module's commands, never runs them. Programs are run only for
-// git (registry), the user's editor (editor), a secrets command the machine
-// config names (secrets), and finding tools on PATH (cli).
+// prints a module's commands, never runs them. Programs are run only by
+// these files: git (registry/git.go), the user's editor, a secrets command
+// the machine config names, and internal/cli, which looks tools up on PATH
+// and passes the result down. A domain package that needs to know about
+// programs takes a function from internal/cli instead of importing os/exec.
 func TestProgramsRunOnlyWhereAllowed(t *testing.T) {
-	allowed := []string{"internal/cli", "internal/editor", "internal/registry", "internal/secrets", "cmd/flamconf"}
+	allowedFiles := map[string]bool{
+		"internal/registry/git.go":    true,
+		"internal/editor/editor.go":   true,
+		"internal/secrets/secrets.go": true,
+	}
+	allowedDirs := []string{"internal/cli", "cmd/flamconf"}
 	for _, g := range goFiles(t) {
-		if !g.test && g.imports("os/exec") && !inDir(g.dir, allowed...) {
-			t.Errorf("%s imports os/exec: flamconf never runs module commands, only prints them (allowed in %s)", g.name, strings.Join(allowed, ", "))
+		if !g.test && g.imports("os/exec") && !allowedFiles[g.name] && !inDir(g.dir, allowedDirs...) {
+			t.Errorf("%s imports os/exec: only internal/cli and %s run programs; take a lookup or run function from internal/cli instead (flamconf never runs module commands)", g.name, strings.Join(sortedKeys(allowedFiles), ", "))
 		}
 	}
 }
