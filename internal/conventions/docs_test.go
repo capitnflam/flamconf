@@ -1,7 +1,12 @@
 package conventions
 
 import (
+	"go/ast"
+	"os"
+	"path/filepath"
 	"reflect"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -72,6 +77,79 @@ func TestFileFormatsDocumented(t *testing.T) {
 			if !strings.Contains(doc.String(), k+":") && !strings.Contains(doc.String(), "`"+k+"`") {
 				t.Errorf("%s doesn't name the YAML key %q (as `%s` or %s:)", strings.Join(tt.docs, ", "), k, k, k)
 			}
+		}
+	}
+}
+
+// templateFuncs returns the names of the functions templates can call:
+// the keys of every template.FuncMap literal in internal/render, and the
+// names it adds with fm["name"] = ....
+func templateFuncs(t *testing.T) []string {
+	names := map[string]bool{}
+	for _, g := range goFiles(t) {
+		if g.test || g.dir != "internal/render" {
+			continue
+		}
+		ast.Inspect(g.file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CompositeLit:
+				if sel, ok := n.Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "FuncMap" {
+					for _, e := range n.Elts {
+						if kv, ok := e.(*ast.KeyValueExpr); ok {
+							if lit, ok := kv.Key.(*ast.BasicLit); ok {
+								if s, err := strconv.Unquote(lit.Value); err == nil {
+									names[s] = true
+								}
+							}
+						}
+					}
+				}
+			case *ast.AssignStmt:
+				for _, l := range n.Lhs {
+					if ix, ok := l.(*ast.IndexExpr); ok {
+						if id, ok := ix.X.(*ast.Ident); ok && id.Name == "fm" {
+							if lit, ok := ix.Index.(*ast.BasicLit); ok {
+								if s, err := strconv.Unquote(lit.Value); err == nil {
+									names[s] = true
+								}
+							}
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
+	if len(names) == 0 {
+		t.Fatal("found no template functions in internal/render")
+	}
+	return sortedKeys(names)
+}
+
+// TestTemplateFuncsDocumentedAndTested checks that every function templates
+// can call is in the registry reference and used by an end-to-end scenario,
+// so a new helper is documented and run through the real binary.
+func TestTemplateFuncsDocumentedAndTested(t *testing.T) {
+	doc := readDoc(t, "registry.md")
+	scripts, err := filepath.Glob(filepath.Join(root, "cmd", "flamconf", "testdata", "script", "*.txtar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var e2e strings.Builder
+	for _, s := range scripts {
+		b, err := os.ReadFile(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e2e.Write(b)
+	}
+	for _, name := range templateFuncs(t) {
+		if !strings.Contains(doc, "`"+name) && !strings.Contains(doc, "{{ "+name) {
+			t.Errorf("docs/registry.md doesn't document the template function %s", name)
+		}
+		used := regexp.MustCompile(`\{\{[^}]*\b` + regexp.QuoteMeta(name) + `\b[^}]*\}\}`)
+		if !used.MatchString(e2e.String()) {
+			t.Errorf("no scenario in cmd/flamconf/testdata/script uses the template function %s", name)
 		}
 	}
 }
