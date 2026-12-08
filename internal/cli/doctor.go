@@ -51,7 +51,7 @@ alone don't fail.`,
 				return err
 			}
 			var all, general []doctor.Finding
-			facts, err := render.MachineFacts(runtime.GOOS)
+			facts, err := render.MachineFacts(runtime.GOOS, runtime.GOARCH)
 			if err != nil {
 				return err
 			}

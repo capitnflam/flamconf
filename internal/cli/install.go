@@ -93,7 +93,7 @@ func runInstall(cmd *cobra.Command, opts *rootOptions, args, sets, reask []strin
 	}
 
 	goos := runtime.GOOS
-	facts, err := render.MachineFacts(goos)
+	facts, err := render.MachineFacts(goos, runtime.GOARCH)
 	if err != nil {
 		return err
 	}

@@ -47,7 +47,7 @@ are never in it: they aren't answers.`,
 				// The registry gives the defaults. Without it, every answer
 				// is kept.
 				if reg, err := opts.loadRegistry(); err == nil {
-					facts, err := render.MachineFacts(runtime.GOOS)
+					facts, err := render.MachineFacts(runtime.GOOS, runtime.GOARCH)
 					if err != nil {
 						return err
 					}

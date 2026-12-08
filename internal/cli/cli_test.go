@@ -57,7 +57,7 @@ func TestShowModule(t *testing.T) {
 	for _, want := range []string{
 		"Requires: git",
 		"Tools: zsh",
-		"editor: Default editor (default: nvim)",
+		"editor: Default editor (one of nvim, vim, nano, code; default: nvim)",
 		"zshrc.tmpl -> ~/.zshrc [template, linked]",
 		"zsh.d/ -> ~/.config/zsh [folder, linked]",
 		"zshrc.user -> ~/.zshrc.user [copied only if missing, not tracked]",

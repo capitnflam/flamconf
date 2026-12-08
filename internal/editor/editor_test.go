@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/capitnflam/flamconf/internal/testenv"
 )
 
 func TestSplit(t *testing.T) {
@@ -102,7 +104,7 @@ func TestCommands(t *testing.T) {
 func TestMain(m *testing.M) {
 	switch os.Getenv("FLAMCONF_TEST_EDITOR") {
 	case "":
-		os.Exit(m.Run())
+		testenv.Main(m)
 	case "fail":
 		os.Exit(2)
 	}

@@ -75,7 +75,7 @@ func runEdit(cmd *cobra.Command, opts *rootOptions, name string, noInstall bool)
 	if err != nil {
 		return err
 	}
-	facts, err := render.MachineFacts(goos)
+	facts, err := render.MachineFacts(goos, goarch)
 	if err != nil {
 		return err
 	}
